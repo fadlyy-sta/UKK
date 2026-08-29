@@ -14,7 +14,7 @@ class AdminProductController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Product::with(['category', 'images']);
+        $query = Product::with(['category', 'images', 'primaryImage']);
 
         // Search
         if ($request->filled('search')) {
@@ -50,6 +50,9 @@ class AdminProductController extends Controller
             case 'name_asc':
                 $query->orderBy('name', 'asc');
                 break;
+            case 'expired_asc':
+                $query->orderByRaw('CASE WHEN expired_at IS NULL THEN 1 ELSE 0 END, expired_at ASC');
+                break;
             default:
                 $query->latest();
                 break;
@@ -77,6 +80,7 @@ class AdminProductController extends Controller
             'discount_percent' => ['nullable', 'integer', 'min:0', 'max:100'],
             'stock'            => ['required', 'integer', 'min:0'],
             'weight_grams'     => ['required', 'integer', 'min:1'],
+            'expired_at'       => ['nullable', 'date'],
             'description'      => ['nullable', 'string'],
             'status'           => ['required', 'in:active,inactive'],
             'images.*'         => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
@@ -100,6 +104,7 @@ class AdminProductController extends Controller
             'discount_price'   => $discountPrice,
             'stock'            => $request->stock,
             'weight_grams'     => $request->weight_grams,
+            'expired_at'       => $request->expired_at,
             'description'      => $request->description,
             'is_featured'      => $request->has('is_featured'),
             'is_promo'         => $request->has('is_promo') || ($discountPercent > 0),
@@ -138,7 +143,7 @@ class AdminProductController extends Controller
         if ($product->images()->count() === 0) {
             ProductImage::create([
                 'product_id' => $product->id,
-                'image_path' => 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80',
+                'image_path' => '/storage/products/beras_pandan_wangi_5kg.jpg',
                 'is_primary' => true,
             ]);
         }
@@ -162,6 +167,7 @@ class AdminProductController extends Controller
             'discount_percent' => ['nullable', 'integer', 'min:0', 'max:100'],
             'stock'            => ['required', 'integer', 'min:0'],
             'weight_grams'     => ['required', 'integer', 'min:1'],
+            'expired_at'       => ['nullable', 'date'],
             'description'      => ['nullable', 'string'],
             'status'           => ['required', 'in:active,inactive'],
             'images.*'         => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
@@ -184,6 +190,7 @@ class AdminProductController extends Controller
             'discount_price'   => $discountPrice,
             'stock'            => $request->stock,
             'weight_grams'     => $request->weight_grams,
+            'expired_at'       => $request->expired_at,
             'description'      => $request->description,
             'is_featured'      => $request->has('is_featured'),
             'is_promo'         => $request->has('is_promo') || ($discountPercent > 0),
@@ -206,7 +213,7 @@ class AdminProductController extends Controller
 
     public function destroy(Product $product)
     {
-        $product->delete(); // Soft delete
+        $product->delete();
         return redirect()->route('admin.products.index')->with('success', 'Produk berhasil dipindahkan ke Sampah (Soft Delete).');
     }
 

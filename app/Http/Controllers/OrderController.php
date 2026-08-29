@@ -4,22 +4,29 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\Payment;
+use App\Services\MidtransService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Carbon\Carbon;
 
 class OrderController extends Controller
 {
-    public function index(Request $request)
+    public function index()
     {
-        $user = Auth::user();
-        $query = Order::where('user_id', $user->id)->with(['orderItems.product.primaryImage', 'payment']);
+        $orders = Order::where('user_id', Auth::id())
+            ->with(['orderItems.product.primaryImage'])
+            ->latest()
+            ->paginate(10);
 
-        if ($request->filled('status') && $request->status !== 'Semua') {
-            $query->where('status', $request->status);
+        // Check and update status for any pending orders on the list
+        foreach ($orders as $ord) {
+            if (in_array($ord->status, ['Menunggu Pembayaran', 'Pending'])) {
+                MidtransService::checkAndUpdateStatus($ord);
+            }
         }
-
-        $orders = $query->latest()->paginate(10)->withQueryString();
 
         return view('orders.index', compact('orders'));
     }
@@ -27,49 +34,129 @@ class OrderController extends Controller
     public function show(Order $order)
     {
         if ($order->user_id !== Auth::id()) {
-            abort(403, 'Anda tidak memiliki akses ke pesanan ini.');
+            abort(403, 'Akses ditolak.');
         }
 
-        $order->load(['orderItems.product.primaryImage', 'payment', 'address']);
+        // 1. Query Midtrans API to check if payment status has changed in Sandbox
+        if (in_array($order->status, ['Menunggu Pembayaran', 'Pending'])) {
+            MidtransService::checkAndUpdateStatus($order);
+            $order->refresh();
+        }
 
-        return view('orders.show', compact('order'));
+        $order->load(['orderItems.product.primaryImage', 'orderItems.packaging', 'payment']);
+
+        // 2. Auto generate Snap Token for pending orders if using Midtrans
+        $snapToken = null;
+        if (in_array($order->status, ['Menunggu Pembayaran', 'Pending'])) {
+            try {
+                $snapToken = MidtransService::createSnapToken($order);
+            } catch (\Exception $e) {
+                Log::warning("Failed to auto-generate Snap Token for order {$order->id}: " . $e->getMessage());
+            }
+        }
+
+        return view('orders.show', compact('order', 'snapToken'));
+    }
+
+    /**
+     * Endpoint to fetch or create Midtrans Snap Token for frontend Snap.js
+     */
+    public function getSnapToken(Order $order)
+    {
+        if ($order->user_id !== Auth::id()) {
+            return response()->json(['message' => 'Akses ditolak.'], 403);
+        }
+
+        try {
+            $snapToken = MidtransService::createSnapToken($order);
+            return response()->json([
+                'status'     => 'success',
+                'snap_token' => $snapToken,
+                'client_key' => config('midtrans.client_key'),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Gagal memproses token pembayaran Midtrans: ' . $e->getMessage(),
+            ], 500);
+        }
     }
 
     public function uploadPaymentProof(Request $request, Order $order)
     {
         if ($order->user_id !== Auth::id()) {
-            abort(403);
+            abort(403, 'Akses ditolak.');
         }
 
         $request->validate([
-            'proof_of_payment' => ['required', 'image', 'mimes:jpeg,png,jpg,webp', 'max:3072'],
+            'payment_proof'  => ['required', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
+            'bank_name'      => ['required', 'string', 'max:100'],
+            'sender_name'    => ['required', 'string', 'max:100'],
+            'transfer_amount'=> ['required', 'numeric', 'min:1'],
         ], [
-            'proof_of_payment.required' => 'Bukti transfer wajib diunggah.',
-            'proof_of_payment.image'    => 'File harus berupa gambar.',
-            'proof_of_payment.max'      => 'Ukuran foto maksimal 3MB.',
+            'payment_proof.required' => 'File bukti pembayaran wajib diunggah.',
+            'payment_proof.image'    => 'File bukti pembayaran harus berupa gambar (JPG, PNG, WEBP).',
+            'payment_proof.max'      => 'Ukuran file bukti pembayaran maksimal 2MB.',
         ]);
 
-        $path = $request->file('proof_of_payment')->store('payments', 'public');
+        DB::beginTransaction();
+        try {
+            $path = $request->file('payment_proof')->store('payments', 'public');
+            $proofUrl = Storage::url($path);
 
-        if ($order->payment) {
-            $order->payment->update([
-                'proof_of_payment' => Storage::url($path),
-                'payment_status'   => 'pending',
-                'paid_at'          => now(),
-            ]);
-        } else {
-            Payment::create([
-                'order_id'         => $order->id,
-                'payment_method'   => $order->payment_method,
-                'payment_status'   => 'pending',
-                'proof_of_payment' => Storage::url($path),
-                'amount'           => $order->grand_total,
-                'paid_at'          => now(),
-            ]);
+            Payment::updateOrCreate(
+                ['order_id' => $order->id],
+                [
+                    'payment_method'   => $order->payment_method ?? 'Transfer Bank Manual',
+                    'payment_status'   => 'pending',
+                    'proof_of_payment' => $proofUrl,
+                    'amount'           => $order->grand_total, // Always use total from verified database order
+                    'notes'            => 'Bank: ' . $request->bank_name . ' | Pengirim: ' . $request->sender_name,
+                ]
+            );
+
+            $order->update(['status' => 'Diproses']);
+
+            DB::commit();
+
+            return redirect()->route('orders.show', $order->id)->with('success', 'Bukti pembayaran berhasil diunggah! Status pesanan kini: Diproses Admin.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal mengunggah bukti pembayaran: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * User confirmation that order has been received.
+     * FITUR 1: Allowed ONLY after Admin marks order as "Sudah Tiba".
+     */
+    public function confirmReceived(Order $order)
+    {
+        // Backend Security Authorization Guard: User must own the order
+        if ($order->user_id !== Auth::id()) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mengkonfirmasi pesanan ini.');
         }
 
-        $order->update(['status' => 'Diproses']);
+        // Status Guard
+        if ($order->status === 'Selesai') {
+            return back()->with('info', 'Pesanan ini sudah dikonfirmasi selesai sebelumnya.');
+        }
 
-        return redirect()->back()->with('success', 'Bukti pembayaran berhasil diunggah! Pesanan Anda sedang diproses oleh admin.');
+        if ($order->status === 'Dibatalkan') {
+            return back()->with('error', 'Pesanan yang telah dibatalkan tidak dapat dikonfirmasi.');
+        }
+
+        // FITUR 1 BACKEND SECURITY GUARD: Must be 'Sudah Tiba'
+        if ($order->status !== 'Sudah Tiba') {
+            return back()->with('error', 'Pesanan hanya dapat dikonfirmasi diterima setelah status pesanan diubah oleh toko menjadi "Sudah Tiba". Status Anda saat ini: ' . $order->status);
+        }
+
+        $order->update([
+            'status'      => 'Selesai',
+            'received_at' => Carbon::now(),
+            'paid_at'     => $order->paid_at ?? Carbon::now(),
+        ]);
+
+        return redirect()->route('orders.show', $order->id)->with('success', 'Terima kasih! Pesanan Anda #' . $order->invoice_number . ' telah dikonfirmasi selesai diterima.');
     }
 }

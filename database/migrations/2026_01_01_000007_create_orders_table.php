@@ -21,6 +21,9 @@ return new class extends Migration
                 'Diproses',
                 'Dikemas',
                 'Dikirim',
+                'Sudah Tiba',
+                'Siap Diambil',
+                'Sudah Diambil',
                 'Selesai',
                 'Dibatalkan'
             ])->default('Menunggu Pembayaran');

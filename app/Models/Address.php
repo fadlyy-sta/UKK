@@ -19,11 +19,15 @@ class Address extends Model
         'city',
         'district',
         'postal_code',
+        'latitude',
+        'longitude',
         'is_primary',
     ];
 
     protected $casts = [
         'is_primary' => 'boolean',
+        'latitude'   => 'float',
+        'longitude'  => 'float',
     ];
 
     public function user()

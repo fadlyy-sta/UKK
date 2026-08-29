@@ -140,7 +140,7 @@
     </table>
 
     <!-- Title & Period -->
-    <div class="report-title">LAPORAN REKAPITULASI PENJUALAN TOKO</div>
+    <div class="report-title">LAPORAN REKAPITULASI PENJUALAN & ANALISIS PRODUK</div>
     <div class="report-period">PERIODE: {{ \App\Helpers\Helper::tgl_indo($startDate) }} s/d {{ \App\Helpers\Helper::tgl_indo($endDate) }}</div>
 
     <!-- Summary Box -->
@@ -167,7 +167,39 @@
         </tr>
     </table>
 
+    <!-- Analisis Produk Terlaris & Kurang Laku Section -->
+    <div style="margin-bottom: 15px;">
+        <strong style="font-size: 11px; color: #0F172A; text-transform: uppercase;">ANALISIS PERFORMA PRODUK:</strong>
+        <table style="width: 100%; margin-top: 5px;" cellspacing="5">
+            <tr>
+                <td style="width: 50%; vertical-align: top;">
+                    <div style="border: 1px solid #16A34A; padding: 8px; border-radius: 4px; background-color: #F0FDF4;">
+                        <strong style="color: #15803D; font-size: 10px;">TOP 5 PRODUK TERLARIS:</strong>
+                        <ol style="margin: 5px 0 0 15px; padding: 0; font-size: 9.5px;">
+                            @forelse($topSellingProducts as $tp)
+                                <li><strong>{{ $tp->product_name }}</strong> — {{ $tp->total_qty }} Terjual ({{ \App\Helpers\Helper::rp($tp->total_sales) }})</li>
+                            @empty
+                                <li>Belum ada data transaksi</li>
+                            @endforelse
+                        </ol>
+                    </div>
+                </td>
+                <td style="width: 50%; vertical-align: top;">
+                    <div style="border: 1px solid #CBD5E1; padding: 8px; border-radius: 4px; background-color: #F8FAFC;">
+                        <strong style="color: #475569; font-size: 10px;">5 PRODUK KURANG LAKU:</strong>
+                        <ol style="margin: 5px 0 0 15px; padding: 0; font-size: 9.5px;">
+                            @foreach($slowSellingProducts as $sp)
+                                <li><strong>{{ $sp->name }}</strong> — {{ $sp->sold_qty }} Terjual (Stok: {{ $sp->stock }})</li>
+                            @endforeach
+                        </ol>
+                    </div>
+                </td>
+            </tr>
+        </table>
+    </div>
+
     <!-- Data Table -->
+    <strong style="font-size: 11px; color: #0F172A; text-transform: uppercase; display: block; margin-bottom: 5px;">RINCIAN TRANSAKSI PESANAN:</strong>
     <table class="data-table">
         <thead>
             <tr>

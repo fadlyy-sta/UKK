@@ -177,6 +177,20 @@
                     <i class="fas fa-tags"></i> Kategori Produk
                 </a>
             </li>
+            <li>
+                <a href="{{ route('admin.expiry.index') }}" class="sidebar-link {{ request()->routeIs('admin.expiry.*') ? 'active' : '' }}">
+                    <i class="fas fa-calendar-times text-danger"></i> Monitoring Expiry
+                    @php
+                        $today = \Carbon\Carbon::today();
+                        $urgentExpiryCount = \App\Models\Product::whereNotNull('expired_at')
+                            ->where('expired_at', '<=', $today->copy()->addDays(7))
+                            ->count();
+                    @endphp
+                    @if($urgentExpiryCount > 0)
+                        <span class="badge bg-danger ms-auto rounded-pill">{{ $urgentExpiryCount }}</span>
+                    @endif
+                </a>
+            </li>
 
             <li class="sidebar-heading">Transaksi & Pelanggan</li>
             <li>

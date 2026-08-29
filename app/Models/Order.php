@@ -23,17 +23,28 @@ class Order extends Model
         'grand_total',
         'payment_method',
         'notes',
+        'snap_token',
         'tracking_number',
         'paid_at',
+        'received_at',
     ];
 
     protected $casts = [
-        'paid_at' => 'datetime',
-        'subtotal' => 'decimal:2',
+        'paid_at'     => 'datetime',
+        'received_at' => 'datetime',
+        'subtotal'    => 'decimal:2',
         'shipping_cost' => 'decimal:2',
         'discount_total' => 'decimal:2',
         'grand_total' => 'decimal:2',
     ];
+
+    /**
+     * Alias accessor for shipping_address -> full_address
+     */
+    public function getShippingAddressAttribute()
+    {
+        return $this->full_address;
+    }
 
     public function user()
     {

@@ -10,7 +10,7 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Product::where('status', 'active')->with(['category', 'primaryImage', 'images']);
+        $query = Product::where('status', 'active')->with(['category', 'primaryImage', 'images', 'packagings']);
 
         // Search
         if ($request->filled('search')) {
@@ -42,12 +42,6 @@ class ProductController extends Controller
             $query->where('price', '<=', $request->max_price);
         }
 
-        // Sorting options:
-        // price_asc: Harga Termurah
-        // price_desc: Harga Termahal
-        // name_asc: Nama A-Z
-        // name_desc: Nama Z-A
-        // latest: Produk Terbaru
         $sort = $request->get('sort', 'latest');
         switch ($sort) {
             case 'price_asc':
@@ -78,14 +72,14 @@ class ProductController extends Controller
     {
         $product = Product::where('slug', $slug)
             ->where('status', 'active')
-            ->with(['category', 'images', 'primaryImage'])
+            ->with(['category', 'images', 'primaryImage', 'packagings'])
             ->firstOrFail();
 
         // Related Products from same category
         $relatedProducts = Product::where('category_id', $product->category_id)
             ->where('id', '!=', $product->id)
             ->where('status', 'active')
-            ->with(['primaryImage'])
+            ->with(['primaryImage', 'packagings'])
             ->take(4)
             ->get();
 

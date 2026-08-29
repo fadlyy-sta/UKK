@@ -5,7 +5,7 @@
 @section('content')
 <div class="py-3 bg-light border-bottom">
     <div class="container">
-        <h4 class="fw-bold text-dark mb-0"><i class="fas fa-cash-register text-success me-2"></i> Checkout Pesanan</h4>
+        <h4 class="fw-bold text-dark mb-0"><i class="fas fa-store text-success me-2"></i> Checkout Pesanan (Ambil di Toko Kartini)</h4>
     </div>
 </div>
 
@@ -14,81 +14,65 @@
         <form action="{{ route('checkout.process') }}" method="POST" id="checkoutForm">
             @csrf
             <div class="row g-4">
-                <!-- Delivery & Recipient Details -->
+                <!-- Pickup & Purchaser Details -->
                 <div class="col-lg-7">
-                    <!-- Address Card -->
+                    <!-- Pickup Method Banner Card -->
+                    <div class="card card-modern p-4 mb-4 border-start border-4 border-success bg-success-subtle">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="bg-success text-white p-3 rounded-circle fs-3 shadow-sm">
+                                <i class="fas fa-store"></i>
+                            </div>
+                            <div>
+                                <span class="badge bg-success text-white px-2 py-1 mb-1 font-semibold">METODE PENERIMAAN</span>
+                                <h5 class="fw-bold text-dark mb-1">🏪 Ambil Langsung di Toko Kartini (Click & Collect)</h5>
+                                <p class="text-secondary small mb-0">
+                                    Pesanan Anda akan disiapkan oleh Toko Kartini setelah pembayaran berhasil. Anda dapat mengambil pesanan secara langsung di toko setelah status berubah menjadi <strong>"Siap Diambil"</strong>.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Store Location Info Card -->
                     <div class="card card-modern p-4 mb-4">
-                        <h5 class="fw-bold text-dark mb-3"><i class="fas fa-map-marker-alt text-danger me-2"></i> Alamat Pengiriman</h5>
+                        <h6 class="fw-bold text-dark mb-3"><i class="fas fa-map-marked-alt text-success me-2"></i> Lokasi Pengambilan Pesanan</h6>
+                        <div class="p-3 bg-light rounded-3 border">
+                            <strong class="text-dark d-block mb-1 fs-6"><i class="fas fa-building text-success me-2"></i> Toko Kartini</strong>
+                            <p class="text-secondary small mb-2">
+                                2FQ9+FV2, Jl. Karang Tengah II, Gebangsari, Kecamatan Genuk, Kota Semarang, Jawa Tengah 50117
+                            </p>
+                            <span class="badge bg-light text-success border border-success extra-small">
+                                <i class="fas fa-clock me-1"></i> Jam Operasional Toko: 07:00 - 21:00 WIB
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Purchaser / Identity Card -->
+                    <div class="card card-modern p-4 mb-4">
+                        <h5 class="fw-bold text-dark mb-3"><i class="fas fa-user-check text-primary me-2"></i> Informasi Pengambil Pesanan</h5>
                         
                         <div class="mb-3">
-                            <label class="form-label fw-semibold small text-dark">Nama Penerima</label>
-                            <input type="text" name="recipient_name" class="form-control bg-light" value="{{ old('recipient_name', Auth::user()->name) }}" required>
+                            <label class="form-label fw-semibold small text-dark">Nama Pengambil Pesanan</label>
+                            <input type="text" name="recipient_name" class="form-control bg-light" value="{{ old('recipient_name', Auth::user()->name) }}" required placeholder="Nama lengkap pengambil...">
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-semibold small text-dark">Nomor Telepon / WA Penerima</label>
-                            <input type="text" name="recipient_phone" class="form-control bg-light" value="{{ old('recipient_phone', Auth::user()->phone) }}" required>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold small text-dark">Alamat Lengkap Pengiriman</label>
-                            <textarea name="full_address" class="form-control bg-light" rows="3" required placeholder="Jalan, RT/RW, Kecamatan, Kota, Kode Pos...">{{ old('full_address', $primaryAddress->full_address ?? '') }}</textarea>
+                            <label class="form-label fw-semibold small text-dark">Nomor WhatsApp / Telepon (Untuk Konfirmasi Pengambilan)</label>
+                            <input type="tel" inputmode="numeric" name="recipient_phone" class="form-control bg-light" value="{{ old('recipient_phone', Auth::user()->phone) }}" required oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="08xxxxxxxxxx">
+                            <small class="text-muted extra-small">Nomor ini digunakan admin toko untuk verifikasi saat penyerahan barang.</small>
                         </div>
                     </div>
 
-                    <!-- Shipping Method Options -->
-                    <div class="card card-modern p-4 mb-4">
-                        <h5 class="fw-bold text-dark mb-3"><i class="fas fa-truck text-success me-2"></i> Layanan Pengiriman</h5>
-
-                        <div class="d-flex flex-column gap-3">
-                            @foreach($shippingOptions as $key => $option)
-                                <label class="card p-3 border cursor-pointer hover-border-success rounded-3">
-                                    <div class="d-flex align-items-center justify-content-between">
-                                        <div class="d-flex align-items-center gap-3">
-                                            <input type="radio" name="shipping_service" value="{{ $key }}" class="form-check-input" {{ $loop->first ? 'checked' : '' }} onchange="updateGrandTotal({{ $option['cost'] }})">
-                                            <div>
-                                                <h6 class="fw-bold text-dark mb-0 small">{{ $option['name'] }}</h6>
-                                                <span class="extra-small text-muted">{{ $option['desc'] }}</span>
-                                            </div>
-                                        </div>
-                                        <span class="fw-bold text-success">{{ \App\Helpers\Helper::rp($option['cost']) }}</span>
-                                    </div>
-                                </label>
-                            @endforeach
-                        </div>
-                    </div>
-
-                    <!-- Payment Method Options -->
+                    <!-- Payment Method Options (Midtrans Snap) -->
                     <div class="card card-modern p-4">
-                        <h5 class="fw-bold text-dark mb-3"><i class="fas fa-credit-card text-primary me-2"></i> Metode Pembayaran</h5>
+                        <h5 class="fw-bold text-dark mb-3"><i class="fas fa-credit-card text-primary me-2"></i> Metode Pembayaran Online</h5>
 
                         <div class="d-flex flex-column gap-3">
-                            <label class="card p-3 border cursor-pointer hover-border-success rounded-3">
+                            <label class="card p-3 border border-success cursor-pointer rounded-3 bg-light">
                                 <div class="d-flex align-items-center gap-3">
-                                    <input type="radio" name="payment_method" value="Transfer Bank BCA" class="form-check-input" checked>
+                                    <input type="radio" name="payment_method" value="Midtrans Snap" class="form-check-input" checked>
                                     <div>
-                                        <h6 class="fw-bold text-dark mb-0 small"><i class="fas fa-university me-2 text-primary"></i> Transfer Bank BCA</h6>
-                                        <span class="extra-small text-muted">No. Rekening: 123-456-7890 (a.n PT KlikKartini Indonesia)</span>
-                                    </div>
-                                </div>
-                            </label>
-
-                            <label class="card p-3 border cursor-pointer hover-border-success rounded-3">
-                                <div class="d-flex align-items-center gap-3">
-                                    <input type="radio" name="payment_method" value="QRIS" class="form-check-input">
-                                    <div>
-                                        <h6 class="fw-bold text-dark mb-0 small"><i class="fas fa-qrcode me-2 text-success"></i> QRIS (Gopay / OVO / Dana / ShopeePay)</h6>
-                                        <span class="extra-small text-muted">Scan instan bebas biaya admin</span>
-                                    </div>
-                                </div>
-                            </label>
-
-                            <label class="card p-3 border cursor-pointer hover-border-success rounded-3">
-                                <div class="d-flex align-items-center gap-3">
-                                    <input type="radio" name="payment_method" value="COD" class="form-check-input">
-                                    <div>
-                                        <h6 class="fw-bold text-dark mb-0 small"><i class="fas fa-hand-holding-usd me-2 text-warning"></i> COD (Bayar Cash di Tempat)</h6>
-                                        <span class="extra-small text-muted">Bayar tunai ke kurir saat barang sampai</span>
+                                        <h6 class="fw-bold text-dark mb-0 small"><i class="fas fa-shield-alt me-2 text-success"></i> Midtrans Payment Gateway</h6>
+                                        <span class="extra-small text-muted">BCA, Mandiri, BRI, QRIS (Gopay/OVO/ShopeePay/Dana), & Kartu Kredit</span>
                                     </div>
                                 </div>
                             </label>
@@ -99,7 +83,7 @@
                 <!-- Order Summary Breakdown -->
                 <div class="col-lg-5">
                     <div class="card card-modern p-4 sticky-lg-top" style="top: 90px;">
-                        <h5 class="fw-bold text-dark mb-3">Item Pesanan</h5>
+                        <h5 class="fw-bold text-dark mb-3">Ringkasan Pembayaran</h5>
 
                         <div class="d-flex flex-column gap-3 mb-4 max-h-60 overflow-y-auto">
                             @foreach($cart->cartItems as $item)
@@ -109,6 +93,9 @@
                                         <div>
                                             <h6 class="fw-bold text-dark mb-0 extra-small">{{ $item->product->name }}</h6>
                                             <span class="text-muted extra-small">{{ $item->quantity }} x {{ \App\Helpers\Helper::rp($item->unit_price) }}</span>
+                                            @if($item->packaging_name)
+                                                <span class="badge bg-light text-success border border-success extra-small d-block">Kemasan: {{ $item->packaging_name }}</span>
+                                            @endif
                                         </div>
                                     </div>
                                     <span class="fw-bold text-dark small">{{ \App\Helpers\Helper::rp($item->total_price) }}</span>
@@ -117,31 +104,34 @@
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label fw-semibold small text-dark">Catatan Pesanan (Opsional)</label>
-                            <input type="text" name="notes" class="form-control form-control-sm bg-light" placeholder="Contoh: Titipkan di satpam jika rumah kosong">
+                            <label class="form-label fw-semibold small text-dark">Catatan Pengambilan (Opsional)</label>
+                            <input type="text" name="notes" class="form-control form-control-sm bg-light" placeholder="Contoh: Diambil sore hari sekitar jam 16.00">
                         </div>
 
-                        <div class="d-flex justify-content-between mb-2 small text-secondary">
-                            <span>Subtotal Produk</span>
-                            <span class="fw-semibold text-dark">{{ \App\Helpers\Helper::rp($cart->total_price) }}</span>
-                        </div>
+                        <!-- Summary Breakdown -->
+                        <div class="p-3 bg-light rounded-3 mb-3 border">
+                            <div class="d-flex justify-content-between mb-2 small text-secondary">
+                                <span>Subtotal Produk:</span>
+                                <span class="fw-bold text-dark">{{ \App\Helpers\Helper::rp($subtotal) }}</span>
+                            </div>
 
-                        <div class="d-flex justify-content-between mb-2 small text-secondary">
-                            <span>Biaya Pengiriman</span>
-                            <span id="shippingCostLabel" class="fw-semibold text-dark">{{ \App\Helpers\Helper::rp(10000) }}</span>
+                            <div class="d-flex justify-content-between mb-0 small text-secondary">
+                                <span><i class="fas fa-store me-1 text-success"></i> Metode Pengambilan:</span>
+                                <span class="fw-bold text-dark">Ambil di Toko Kartini</span>
+                            </div>
                         </div>
 
                         <hr class="my-3">
 
                         <div class="d-flex justify-content-between mb-4">
-                            <span class="fw-bold text-dark">Total Pembayaran</span>
-                            <span id="grandTotalLabel" class="fw-extrabold fs-4 text-success">
-                                {{ \App\Helpers\Helper::rp($cart->total_price + 10000) }}
+                            <span class="fw-bold text-dark fs-6">Total Pembayaran:</span>
+                            <span class="fw-extrabold fs-4 text-success">
+                                {{ \App\Helpers\Helper::rp($subtotal) }}
                             </span>
                         </div>
 
                         <button type="submit" class="btn btn-kk-primary w-100 py-3 fw-bold fs-6 shadow">
-                            <i class="fas fa-check-circle me-2"></i> Buat Pesanan Sekarang
+                            <i class="fas fa-check-circle me-2"></i> Lanjut Ke Pembayaran Midtrans
                         </button>
                     </div>
                 </div>
@@ -149,17 +139,4 @@
         </form>
     </div>
 </div>
-@endsection
-
-@section('scripts')
-<script>
-    const subtotal = {{ $cart->total_price }};
-
-    function updateGrandTotal(shippingCost) {
-        const grandTotal = subtotal + shippingCost;
-        
-        document.getElementById('shippingCostLabel').innerText = 'Rp ' + shippingCost.toLocaleString('id-ID');
-        document.getElementById('grandTotalLabel').innerText = 'Rp ' + grandTotal.toLocaleString('id-ID');
-    }
-</script>
 @endsection

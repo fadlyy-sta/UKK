@@ -40,7 +40,8 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold small text-dark">Nomor Handphone (WA)</label>
-                                <input type="text" name="phone" class="form-control bg-light" placeholder="081234567890" value="{{ old('phone') }}" required>
+                                <input type="tel" inputmode="numeric" name="phone" class="form-control bg-light" placeholder="081234567890" value="{{ old('phone') }}" required oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+                                <small class="text-muted extra-small">Hanya boleh diisi angka</small>
                             </div>
                         </div>
 

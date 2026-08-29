@@ -1,123 +1,179 @@
 @extends('layouts.admin')
 
-@section('title', 'Detail Order ' . $order->invoice_number . ' - KlikKartini Backoffice')
-@section('page_title', 'Detail Transaksi Invoice')
+@section('title', 'Detail Pesanan ' . $order->invoice_number . ' - KlikKartini Backoffice')
+@section('page_title', 'Detail Pesanan')
 
 @section('content')
-<div class="row g-4">
-    <div class="col-lg-8">
-        <!-- Order Items Card -->
-        <div class="card card-admin p-4 mb-4">
-            <div class="d-flex align-items-center justify-content-between mb-3 pb-3 border-bottom">
-                <div>
-                    <h5 class="fw-bold text-dark mb-0">{{ $order->invoice_number }}</h5>
-                    <span class="text-muted extra-small">Tanggal Transaksi: {{ \App\Helpers\Helper::tgl_indo($order->created_at, true) }}</span>
-                </div>
-                {!! \App\Helpers\Helper::orderStatusBadge($order->status) !!}
-            </div>
-
-            <div class="table-responsive">
-                <table class="table align-middle">
-                    <thead>
-                        <tr class="text-secondary small">
-                            <th>Nama Barang</th>
-                            <th class="text-center">Harga Unit</th>
-                            <th class="text-center">Jumlah</th>
-                            <th class="text-end">Subtotal</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($order->orderItems as $item)
-                            <tr>
-                                <td>
-                                    <div class="d-flex align-items-center gap-3">
-                                        <img src="{{ $item->product->primaryImage->image_path ?? 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=200&q=80' }}" class="rounded-3" width="45" height="45" style="object-fit: cover;">
-                                        <div>
-                                            <h6 class="fw-bold text-dark mb-0 small">{{ $item->product_name }}</h6>
-                                            <span class="text-muted extra-small">{{ $item->weight_grams }}g</span>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="text-center small">{{ \App\Helpers\Helper::rp($item->product_price) }}</td>
-                                <td class="text-center fw-bold">{{ $item->quantity }}</td>
-                                <td class="text-end fw-bold text-dark">{{ \App\Helpers\Helper::rp($item->subtotal) }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
+<div class="card card-admin p-4 mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 border-bottom pb-3 mb-4">
+        <div>
+            <a href="{{ route('admin.orders.index') }}" class="btn btn-outline-secondary btn-sm rounded-pill mb-2">
+                <i class="fas fa-arrow-left me-1"></i> Kembali
+            </a>
+            <h4 class="fw-bold text-dark mb-0">Pesanan Invoice: <span class="text-success">{{ $order->invoice_number }}</span></h4>
         </div>
-
-        <!-- Recipient & Address Info -->
-        <div class="card card-admin p-4">
-            <h5 class="fw-bold text-dark mb-3"><i class="fas fa-truck text-success me-2"></i> Info Alamat & Pengiriman</h5>
-
-            <div class="row g-3 small">
-                <div class="col-md-6">
-                    <span class="text-muted d-block">Nama Pembeli / Penerima:</span>
-                    <strong class="text-dark">{{ $order->recipient_name }}</strong> ({{ $order->recipient_phone }})
-                </div>
-                <div class="col-md-6">
-                    <span class="text-muted d-block">Metode Pembayaran:</span>
-                    <strong class="text-primary">{{ $order->payment_method }}</strong>
-                </div>
-                <div class="col-12">
-                    <span class="text-muted d-block">Alamat Pengiriman Lengkap:</span>
-                    <span class="text-dark">{{ $order->full_address }}</span>
-                </div>
-                @if($order->notes)
-                    <div class="col-12">
-                        <span class="text-muted d-block">Catatan Pembeli:</span>
-                        <span class="text-dark fst-italic">"{{ $order->notes }}"</span>
-                    </div>
-                @endif
-            </div>
+        <div>
+            {!! \App\Helpers\Helper::orderStatusBadge($order->status) !!}
         </div>
     </div>
 
-    <!-- Right Sidebar Action & Payment Proof -->
-    <div class="col-lg-4">
-        <!-- Update Status & Resi Form -->
-        <div class="card card-admin p-4 mb-4">
-            <h5 class="fw-bold text-dark mb-3"><i class="fas fa-tasks text-primary me-2"></i> Update Status Pesanan</h5>
-
-            <form action="{{ route('admin.orders.updateStatus', $order->id) }}" method="POST">
-                @csrf
-                <div class="mb-3">
-                    <label class="form-label fw-semibold small text-dark">Pilih Status Baru</label>
-                    <select name="status" class="form-select bg-light">
-                        <option value="Menunggu Pembayaran" {{ $order->status == 'Menunggu Pembayaran' ? 'selected' : '' }}>Menunggu Pembayaran</option>
-                        <option value="Diproses" {{ $order->status == 'Diproses' ? 'selected' : '' }}>Diproses</option>
-                        <option value="Dikemas" {{ $order->status == 'Dikemas' ? 'selected' : '' }}>Dikemas</option>
-                        <option value="Dikirim" {{ $order->status == 'Dikirim' ? 'selected' : '' }}>Dikirim</option>
-                        <option value="Selesai" {{ $order->status == 'Selesai' ? 'selected' : '' }}>Selesai</option>
-                        <option value="Dibatalkan" {{ $order->status == 'Dibatalkan' ? 'selected' : '' }}>Dibatalkan</option>
-                    </select>
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label fw-semibold small text-dark">Nomor Resi / No. Kurir (Opsional)</label>
-                    <input type="text" name="tracking_number" class="form-control bg-light" value="{{ old('tracking_number', $order->tracking_number) }}" placeholder="Contoh: KK-RESI-987123">
-                </div>
-
-                <button type="submit" class="btn btn-primary w-100 fw-bold">
-                    <i class="fas fa-save me-1"></i> Perbarui Status Order
-                </button>
-            </form>
+    <!-- Confirmation Banner if Picked Up / Received -->
+    @if(in_array($order->status, ['Sudah Diambil', 'Selesai']) || $order->received_at)
+        <div class="alert alert-success rounded-4 p-3 mb-4 d-flex align-items-center gap-3">
+            <i class="fas fa-user-check fs-2 text-success"></i>
+            <div>
+                <strong class="d-block">Pesanan Telah Diserahkan & Diambil Pelanggan</strong>
+                <span class="small">Pesanan telah berhasil diserahkan kepada pelanggan pada <strong>{{ \App\Helpers\Helper::tgl_indo($order->received_at ?? $order->updated_at, true) }}</strong>.</span>
+            </div>
         </div>
+    @endif
 
-        <!-- Payment Proof Viewer -->
-        @if($order->payment && $order->payment->proof_of_payment)
-            <div class="card card-admin p-4">
-                <h5 class="fw-bold text-dark mb-3"><i class="fas fa-file-image text-warning me-2"></i> Bukti Pembayaran</h5>
-                <div class="text-center">
-                    <a href="{{ $order->payment->proof_of_payment }}" target="_blank">
-                        <img src="{{ $order->payment->proof_of_payment }}" class="img-fluid rounded-3 border mb-2" style="max-height: 200px;">
-                    </a>
-                    <span class="text-muted extra-small d-block">Klik gambar untuk melihat ukuran penuh</span>
+    <div class="row g-4">
+        <!-- Order Items Table -->
+        <div class="col-lg-8">
+            <div class="card p-3 border rounded-4 mb-4">
+                <h6 class="fw-bold text-dark mb-3">Item Pesanan</h6>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr class="text-secondary small">
+                                <th>Produk</th>
+                                <th class="text-end">Harga</th>
+                                <th class="text-center">Qty</th>
+                                <th class="text-end">Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($order->orderItems as $item)
+                                <tr>
+                                    <td>
+                                        <strong class="text-dark small d-block">{{ $item->product_name }}</strong>
+                                        @if($item->packaging_name)
+                                            <span class="badge bg-light text-success border border-success extra-small">Kemasan: {{ $item->packaging_name }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-end small">{{ \App\Helpers\Helper::rp($item->price) }}</td>
+                                    <td class="text-center fw-bold small">{{ $item->quantity }} {{ $item->packaging_name ?? 'Pcs' }}</td>
+                                    <td class="text-end fw-bold text-success small">{{ \App\Helpers\Helper::rp($item->subtotal) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
             </div>
-        @endif
+
+            <!-- Recipient & Address -->
+            <div class="card p-3 border rounded-4">
+                <h6 class="fw-bold text-dark mb-3"><i class="fas fa-store text-success me-2"></i> Informasi Pengambil Pesanan</h6>
+                <div class="row g-3 small">
+                    <div class="col-md-6">
+                        <span class="text-muted d-block extra-small">NAMA PEMENGAMBIL</span>
+                        <strong class="text-dark fs-6 d-block">{{ $order->recipient_name }}</strong>
+                        <span class="text-secondary">{{ $order->recipient_phone }}</span>
+                    </div>
+                    <div class="col-md-6">
+                        <span class="text-muted d-block extra-small">METODE PENERIMAAN</span>
+                        <span class="badge bg-success-subtle text-success border border-success fw-bold px-2 py-1">
+                            <i class="fas fa-shopping-bag me-1"></i> AMBIL LANGSUNG DI TOKO (PICKUP)
+                        </span>
+                        <span class="text-muted d-block extra-small mt-1">Ongkos Kirim: Rp 0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Payment Info & Update Status -->
+        <div class="col-lg-4">
+            <!-- Quick Action Buttons -->
+            @if($order->status === 'Diproses')
+                <div class="card p-3 border border-success rounded-4 bg-success-subtle mb-4">
+                    <h6 class="fw-bold text-success mb-2"><i class="fas fa-box-open me-1"></i> Proses Penyiapan Pesanan</h6>
+                    <p class="extra-small text-secondary mb-3">Barang telah disiapkan dan dikemas? Ubah status ke <strong>Siap Diambil</strong> agar pelanggan dapat mengambil ke toko.</p>
+                    
+                    <form action="{{ route('admin.orders.updateStatus', $order->id) }}" method="POST">
+                        @csrf
+                        <input type="hidden" name="status" value="Siap Diambil">
+                        <button type="submit" class="btn btn-success w-100 fw-bold py-2 rounded-3 shadow-sm">
+                            <i class="fas fa-store me-1"></i> Tandai Siap Diambil
+                        </button>
+                    </form>
+                </div>
+            @elseif($order->status === 'Siap Diambil')
+                <div class="card p-3 border border-primary rounded-4 bg-primary-subtle mb-4">
+                    <h6 class="fw-bold text-primary mb-2"><i class="fas fa-hand-holding-box me-1"></i> Penyerahan Pesanan Ke Pelanggan</h6>
+                    <p class="extra-small text-secondary mb-3">Pelanggan telah datang ke toko dan mengambil pesanan? Konfirmasi penyerahan barang di bawah ini.</p>
+                    
+                    <form id="handoverForm" action="{{ route('admin.orders.updateStatus', $order->id) }}" method="POST">
+                        @csrf
+                        <input type="hidden" name="status" value="Sudah Diambil">
+                        <button type="button" class="btn btn-primary w-100 fw-bold py-2 rounded-3 shadow-sm" onclick="confirmHandover()">
+                            <i class="fas fa-check-circle me-1"></i> Tandai Sudah Diambil
+                        </button>
+                    </form>
+                </div>
+            @endif
+
+            <div class="card p-3 border rounded-4 bg-light mb-4">
+                <h6 class="fw-bold text-dark mb-3">Ubah Status Pesanan</h6>
+                <form action="{{ route('admin.orders.updateStatus', $order->id) }}" method="POST">
+                    @csrf
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-dark">Status Baru</label>
+                        <select name="status" class="form-select bg-white" required>
+                            <option value="Menunggu Pembayaran" {{ $order->status == 'Menunggu Pembayaran' ? 'selected' : '' }}>Menunggu Pembayaran</option>
+                            <option value="Diproses" {{ $order->status == 'Diproses' ? 'selected' : '' }}>Diproses (Sedang Disiapkan Toko)</option>
+                            <option value="Siap Diambil" {{ $order->status == 'Siap Diambil' ? 'selected' : '' }}>Siap Diambil (Pesanan Siap di Toko)</option>
+                            <option value="Sudah Diambil" {{ in_array($order->status, ['Sudah Diambil', 'Selesai']) ? 'selected' : '' }}>Sudah Diambil (Pesanan Selesai)</option>
+                            <option value="Dibatalkan" {{ $order->status == 'Dibatalkan' ? 'selected' : '' }}>Dibatalkan</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 fw-bold py-2">
+                        <i class="fas fa-save me-1"></i> Update Status Pesanan
+                    </button>
+                </form>
+            </div>
+
+            <!-- Payment Proof Box if Available -->
+            @if($order->payment)
+                <div class="card p-3 border rounded-4">
+                    <h6 class="fw-bold text-dark mb-2">Bukti / Metode Pembayaran Pelanggan</h6>
+                    <div class="small text-muted mb-2">
+                        Metode: <strong>{{ $order->payment->payment_method }}</strong><br>
+                        Status: <strong>{{ strtoupper($order->payment->payment_status) }}</strong><br>
+                        Nominal: <strong>{{ \App\Helpers\Helper::rp($order->payment->amount) }}</strong>
+                    </div>
+
+                    @if($order->payment->proof_path)
+                        <a href="{{ $order->payment->proof_path }}" target="_blank">
+                            <img src="{{ $order->payment->proof_path }}" class="img-fluid rounded-3 border" style="max-height: 200px; width: 100%; object-fit: cover;">
+                        </a>
+                    @endif
+                </div>
+            @endif
+        </div>
     </div>
 </div>
+@endsection
+
+@section('scripts')
+<script>
+    function confirmHandover() {
+        Swal.fire({
+            title: 'Konfirmasi Penyerahan Pesanan?',
+            text: 'Pastikan pesanan invoice {{ $order->invoice_number }} telah benar-benar diserahkan kepada pelanggan {{ $order->recipient_name }}.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#2563EB',
+            cancelButtonColor: '#64748B',
+            confirmButtonText: '<i class="fas fa-check me-1"></i> Ya, Pesanan Sudah Diserahkan',
+            cancelButtonText: 'Batal',
+            customClass: { popup: 'rounded-4' }
+        }).then((result) => {
+            if (result.isConfirmed) {
+                document.getElementById('handoverForm').submit();
+            }
+        });
+    }
+</script>
 @endsection

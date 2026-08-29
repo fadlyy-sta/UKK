@@ -12,6 +12,8 @@ class CartItem extends Model
     protected $fillable = [
         'cart_id',
         'product_id',
+        'product_packaging_id',
+        'packaging_name',
         'quantity',
         'unit_price',
         'total_price',
@@ -25,5 +27,10 @@ class CartItem extends Model
     public function product()
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function packaging()
+    {
+        return $this->belongsTo(ProductPackaging::class, 'product_packaging_id');
     }
 }

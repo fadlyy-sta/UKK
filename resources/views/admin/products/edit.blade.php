@@ -56,11 +56,18 @@
         </div>
 
         <div class="row g-3 mb-3">
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label class="form-label fw-semibold small text-dark">Berat Kemasan (Gram)</label>
                 <input type="number" name="weight_grams" class="form-control bg-light" value="{{ old('weight_grams', $product->weight_grams) }}" required>
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
+                <label class="form-label fw-semibold small text-dark"><i class="fas fa-calendar-times text-danger me-1"></i> Tanggal Kedaluwarsa (Expired)</label>
+                <input type="date" name="expired_at" class="form-control bg-light" value="{{ old('expired_at', $product->expired_at ? $product->expired_at->format('Y-m-d') : '') }}">
+                @if($product->expired_at)
+                    <div class="mt-1">{!! $product->expiry_badge !!}</div>
+                @endif
+            </div>
+            <div class="col-md-4">
                 <label class="form-label fw-semibold small text-dark">Status Produk</label>
                 <select name="status" class="form-select bg-light" required>
                     <option value="active" {{ $product->status == 'active' ? 'selected' : '' }}>Aktif (Tampil di Toko)</option>

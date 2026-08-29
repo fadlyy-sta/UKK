@@ -33,8 +33,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => true,
                 'description' => 'Beras pilihan asli Cianjur Pandan Wangi. Pulen, wangi alami, tanpa pemutih dan tanpa pengawet.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=800&q=80',
-                    'https://images.unsplash.com/photo-1536304929831-ee1ca9d44906?auto=format&fit=crop&w=800&q=80',
+                    '/storage/products/beras_pandan_wangi_5kg.jpg'
                 ]
             ],
             [
@@ -49,7 +48,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => false,
                 'description' => 'Gula tebu murni kemasan 1kg. Putih, bersih, manis alami untuk masakan dan minuman.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1622484210800-88510792892e?auto=format&fit=crop&w=800&q=80'
+                    '/storage/products/gula_gulaku_1kg.jpg'
                 ]
             ],
             [
@@ -64,7 +63,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => true,
                 'description' => 'Telur ayam negeri berkualitas tinggi, cangkang tebal, segar dari peternakan lokal.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1516467508483-a7212febe31a?auto=format&fit=crop&w=800&q=80'
+                    '/storage/products/telur_ayam_1kg.jpg'
                 ]
             ],
             [
@@ -79,7 +78,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => true,
                 'description' => 'Indomie Goreng Spesial kemasan 1 dus isi 40 bungkus. Mie instan favorit keluarga Indonesia.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1612929633738-8fe44f7ec841?auto=format&fit=crop&w=800&q=80'
+                    '/storage/products/indomie_goreng_dus.jpg'
                 ]
             ],
 
@@ -96,7 +95,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => true,
                 'description' => 'Minyak goreng kelapa sawit olahan pilihan murni. Hasil gorengan lebih garing dan krispi.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=800&q=80'
+                    '/storage/products/minyak_bimoli_2l.jpg'
                 ]
             ],
             [
@@ -111,7 +110,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => false,
                 'description' => 'Kecap manis dari kedelai hitam pilihan. Kental, gurih, cocok untuk olahan tumisan dan bakar.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1546549032-9571cd6b27df?auto=format&fit=crop&w=800&q=80'
+                    '/storage/products/kecap_bango_550ml.jpg'
                 ]
             ],
             [
@@ -126,7 +125,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => false,
                 'description' => 'Saus sambal ekstra pedas terbuat dari cabai segar pilihan. Nikmat dipadukan dengan camilan.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1585325701165-351af916e581?auto=format&fit=crop&w=800&q=80'
+                    '/storage/products/saus_abc_335ml.jpg'
                 ]
             ],
 
@@ -143,7 +142,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => true,
                 'description' => 'Susu sapi segar UHT rasa Full Cream murni. Kaya kalsium dan nutrisi harian anak & dewasa.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1527661591475-527312dd65f5?auto=format&fit=crop&w=800&q=80'
+                    '/storage/products/susu_ultramilk_1l.jpg'
                 ]
             ],
             [
@@ -158,7 +157,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => false,
                 'description' => 'Kopi bubuk instan plus gula khas Kapal Api. Aroma mantap, nikmat diminum hangat.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=800&q=80'
+                    '/storage/products/kopi_kapal_api.jpg'
                 ]
             ],
             [
@@ -173,7 +172,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => false,
                 'description' => 'Teh celup harum melati khas Sosro. Praktis diseduh untuk keluarga.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1576092768241-dec231879fc3?auto=format&fit=crop&w=800&q=80'
+                    '/storage/products/teh_sosro_box.jpg'
                 ]
             ],
 
@@ -190,7 +189,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => true,
                 'description' => 'Biskuit aneka rasa kemasan kaleng merah legen. Cocok untuk acara keluarga & hari raya.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=800&q=80'
+                    '/storage/products/biskuit_khongguan.jpg'
                 ]
             ],
             [
@@ -205,7 +204,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => false,
                 'description' => 'Keripik kentang gelombang dengan bumbu sapi panggang krispi & gurih.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1621939514649-280e2ee25f60?auto=format&fit=crop&w=800&q=80'
+                    '/storage/products/chitato_sapi_panggang.jpg'
                 ]
             ],
 
@@ -222,7 +221,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => true,
                 'description' => 'Deterjen bubuk hilangkan noda bandel hanya 1x kucek. Pakaian wangi segar seharian.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=800&q=80'
+                    '/storage/products/deterjen_rinso_770g.jpg'
                 ]
             ],
             [
@@ -237,7 +236,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => false,
                 'description' => 'Cairan pencuci piring ekstrak jeruk nipis murni. Bersihkan lemak membandel dengan cepat.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1585421514284-efb74c2b69ba?auto=format&fit=crop&w=800&q=80'
+                    '/storage/products/sunlight_755ml.jpg'
                 ]
             ],
 
@@ -254,7 +253,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => true,
                 'description' => 'Sabun mandi cair perlindungan dari kuman dan kotoran. Kulit segar dan sehat.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=800&q=80'
+                    '/storage/products/sabun_lifebuoy_400ml.jpg'
                 ]
             ],
             [
@@ -269,7 +268,7 @@ class ProductSeeder extends Seeder
                 'is_promo' => true,
                 'description' => 'Sampo penguat akar rambut anti lepek. Rambut mengembang indah dan harum.',
                 'images' => [
-                    'https://images.unsplash.com/photo-1535585209827-a15fcdbc4c2d?auto=format&fit=crop&w=800&q=80'
+                    '/storage/products/shampoo_pantene_290ml.png'
                 ]
             ],
         ];

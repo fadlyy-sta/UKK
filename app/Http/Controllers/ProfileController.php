@@ -14,9 +14,9 @@ class ProfileController extends Controller
     public function index()
     {
         $user = Auth::user();
-        $user->load('addresses');
+        $addresses = Address::where('user_id', $user->id)->get();
 
-        return view('profile.index', compact('user'));
+        return view('profile.index', compact('user', 'addresses'));
     }
 
     public function updateProfile(Request $request)
@@ -26,14 +26,23 @@ class ProfileController extends Controller
         $request->validate([
             'name'   => ['required', 'string', 'max:255'],
             'email'  => ['required', 'email', 'max:255', 'unique:users,email,' . $user->id],
-            'phone'  => ['required', 'string', 'max:20'],
+            'phone'  => ['nullable', 'string', 'regex:/^[0-9]+$/', 'min:8', 'max:20'],
             'avatar' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
+        ], [
+            'phone.regex'  => 'Nomor WhatsApp hanya boleh berisi angka.',
+            'avatar.image' => 'File yang diupload harus berupa gambar.',
+            'avatar.mimes' => 'Format foto harus berupa JPG, JPEG, PNG, atau WEBP.',
+            'avatar.max'   => 'Ukuran foto maksimal adalah 2MB.',
         ]);
 
         $avatarPath = $user->avatar;
         if ($request->hasFile('avatar')) {
+            if ($user->avatar && str_starts_with($user->avatar, 'storage/')) {
+                $oldPath = str_replace('storage/', '', $user->avatar);
+                Storage::disk('public')->delete($oldPath);
+            }
             $path = $request->file('avatar')->store('avatars', 'public');
-            $avatarPath = Storage::url($path);
+            $avatarPath = 'storage/' . $path;
         }
 
         $user->update([
@@ -76,13 +85,19 @@ class ProfileController extends Controller
         $user = Auth::user();
 
         $request->validate([
-            'recipient_name' => ['required', 'string', 'max:255'],
-            'phone'          => ['required', 'string', 'max:20'],
-            'address_label'  => ['required', 'string', 'max:50'],
-            'full_address'   => ['required', 'string'],
-            'city'           => ['required', 'string'],
-            'postal_code'    => ['nullable', 'string', 'max:10'],
+            'recipient_name'  => ['required', 'string', 'max:255'],
+            'recipient_phone' => ['nullable', 'string', 'regex:/^[0-9]+$/', 'min:8', 'max:20'],
+            'phone'           => ['nullable', 'string', 'regex:/^[0-9]+$/', 'min:8', 'max:20'],
+            'full_address'    => ['required', 'string'],
+            'city'            => ['required', 'string'],
+            'postal_code'     => ['nullable', 'string', 'max:10'],
+        ], [
+            'recipient_phone.regex' => 'Nomor WhatsApp hanya boleh berisi angka.',
+            'phone.regex'           => 'Nomor WhatsApp hanya boleh berisi angka.',
         ]);
+
+        $label = $request->label ?? $request->address_label ?? 'Rumah';
+        $phone = $request->recipient_phone ?? $request->phone ?? $user->phone ?? '08123456789';
 
         if ($request->has('is_primary')) {
             Address::where('user_id', $user->id)->update(['is_primary' => false]);
@@ -90,16 +105,53 @@ class ProfileController extends Controller
 
         Address::create([
             'user_id'        => $user->id,
+            'label'          => $label,
             'recipient_name' => $request->recipient_name,
-            'phone'          => $request->phone,
-            'address_label'  => $request->address_label,
+            'phone'          => $phone,
             'full_address'   => $request->full_address,
             'city'           => $request->city,
-            'postal_code'    => $request->postal_code,
-            'is_primary'     => $request->has('is_primary') || ($user->addresses()->count() === 0),
+            'postal_code'    => $request->postal_code ?? '50117',
+            'is_primary'     => $request->has('is_primary'),
         ]);
 
         return redirect()->back()->with('success', 'Alamat baru berhasil ditambahkan!');
+    }
+
+    public function updateAddress(Request $request, Address $address)
+    {
+        if ($address->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        $request->validate([
+            'recipient_name'  => ['required', 'string', 'max:255'],
+            'recipient_phone' => ['nullable', 'string', 'regex:/^[0-9]+$/', 'min:8', 'max:20'],
+            'full_address'    => ['required', 'string'],
+            'city'            => ['required', 'string'],
+        ]);
+
+        $address->update([
+            'label'          => $request->label ?? $address->label,
+            'recipient_name' => $request->recipient_name,
+            'phone'          => $request->recipient_phone ?? $address->phone,
+            'full_address'   => $request->full_address,
+            'city'           => $request->city,
+            'postal_code'    => $request->postal_code ?? $address->postal_code,
+        ]);
+
+        return redirect()->back()->with('success', 'Alamat berhasil diperbarui!');
+    }
+
+    public function setPrimaryAddress(Address $address)
+    {
+        if ($address->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        Address::where('user_id', Auth::id())->update(['is_primary' => false]);
+        $address->update(['is_primary' => true]);
+
+        return redirect()->back()->with('success', 'Alamat utama berhasil diperbarui!');
     }
 
     public function deleteAddress(Address $address)
@@ -109,6 +161,6 @@ class ProfileController extends Controller
         }
 
         $address->delete();
-        return redirect()->back()->with('success', 'Alamat berhasil dihapus.');
+        return redirect()->back()->with('success', 'Alamat berhasil dihapus!');
     }
 }

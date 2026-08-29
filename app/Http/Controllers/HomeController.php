@@ -62,4 +62,9 @@ class HomeController extends Controller
     {
         return view('pages.contact');
     }
+
+    public function pickupInfo()
+    {
+        return view('pages.pickup-info');
+    }
 }

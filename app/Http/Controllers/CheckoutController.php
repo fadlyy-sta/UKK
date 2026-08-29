@@ -5,9 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Cart;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Models\Payment;
 use App\Models\Address;
-use App\Models\Product;
+use App\Services\ShippingService;
 use App\Helpers\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,157 +14,204 @@ use Illuminate\Support\Facades\DB;
 
 class CheckoutController extends Controller
 {
+    private function getCartForCheckout()
+    {
+        $sessionId = session()->getId();
+        $userId = Auth::id();
+
+        // 1. Try fetching user cart first
+        $cart = Cart::where('user_id', $userId)
+            ->with(['cartItems.product.primaryImage', 'cartItems.product.category', 'cartItems.packaging'])
+            ->first();
+
+        // 2. If no user cart or user cart has 0 items, check session cart
+        if ((!$cart || $cart->cartItems->count() === 0) && $sessionId) {
+            $sessionCart = Cart::where('session_id', $sessionId)
+                ->with(['cartItems.product.primaryImage', 'cartItems.product.category', 'cartItems.packaging'])
+                ->first();
+
+            if ($sessionCart && $sessionCart->cartItems->count() > 0) {
+                if ($userId) {
+                    // Attach guest session items to user cart
+                    if ($cart) {
+                        foreach ($sessionCart->cartItems as $item) {
+                            $existing = $cart->cartItems->where('product_id', $item->product_id)
+                                ->where('product_packaging_id', $item->product_packaging_id)
+                                ->first();
+
+                            if ($existing) {
+                                $existing->update([
+                                    'quantity'    => $existing->quantity + $item->quantity,
+                                    'total_price' => ($existing->quantity + $item->quantity) * $existing->unit_price,
+                                ]);
+                                $item->delete();
+                            } else {
+                                $item->update(['cart_id' => $cart->id]);
+                            }
+                        }
+                        $sessionCart->delete();
+                    } else {
+                        $sessionCart->update(['user_id' => $userId]);
+                        $cart = $sessionCart;
+                    }
+                } else {
+                    $cart = $sessionCart;
+                }
+            }
+        }
+
+        return $cart;
+    }
+
     public function index()
     {
-        $user = Auth::user();
-        $cart = Cart::where('user_id', $user->id)
-            ->with(['cartItems.product.primaryImage'])
-            ->first();
+        $cart = $this->getCartForCheckout();
 
         if (!$cart || $cart->cartItems->count() === 0) {
             return redirect()->route('cart.index')->with('error', 'Keranjang belanja Anda masih kosong.');
         }
 
-        $addresses = $user->addresses()->get();
-        $primaryAddress = $user->primaryAddress ?? $addresses->first();
-
-        // Calculate total weight and shipping options
-        $totalWeightGrams = $cart->cartItems->sum(function ($item) {
-            return $item->product->weight_grams * $item->quantity;
+        // Check for any expired items in the cart
+        $expiredItems = $cart->cartItems->filter(function ($item) {
+            return $item->product->is_expired;
         });
 
-        // Shipping rates calculation
-        $shippingOptions = [
-            'instant' => [
-                'name' => 'Kurir Toko Instant (Sampai Hari Ini)',
-                'cost' => 10000,
-                'desc' => 'Pengiriman super cepat 1-3 jam'
-            ],
-            'reguler' => [
-                'name' => 'Pengiriman Reguler',
-                'cost' => 15000,
-                'desc' => 'Estimasi 1-2 hari kerja'
-            ],
-            'express' => [
-                'name' => 'Pengiriman Express / Next Day',
-                'cost' => 25000,
-                'desc' => 'Garansi 1 hari sampai'
-            ],
-        ];
+        if ($expiredItems->count() > 0) {
+            session()->flash('warning', 'Beberapa produk di keranjang Anda telah kedaluwarsa dan tidak dapat dibeli. Silakan hapus produk kedaluwarsa sebelum melanjutkan checkout.');
+        }
 
-        return view('checkout.index', compact('cart', 'addresses', 'primaryAddress', 'totalWeightGrams', 'shippingOptions'));
+        $addresses = Address::where('user_id', Auth::id())->get();
+        $primaryAddress = $addresses->where('is_primary', true)->first() ?? $addresses->first();
+
+        $subtotal = $cart->cartItems->filter(fn($item) => !$item->product->is_expired)->sum(function ($item) {
+            return $item->unit_price * $item->quantity;
+        });
+
+        // Click & Collect Shipping Info: Always Rp 0 Ongkir
+        $shippingInfo = ShippingService::calculateShippingInfo($primaryAddress, $subtotal);
+
+        return view('checkout.index', compact(
+            'cart',
+            'addresses',
+            'primaryAddress',
+            'subtotal',
+            'shippingInfo',
+            'expiredItems'
+        ));
     }
 
     public function process(Request $request)
     {
-        $user = Auth::user();
-        
         $request->validate([
-            'recipient_name'  => ['required', 'string', 'max:255'],
-            'recipient_phone' => ['required', 'string', 'max:20'],
-            'full_address'    => ['required', 'string'],
-            'shipping_service'=> ['required', 'string'],
-            'payment_method'  => ['required', 'string'],
-            'notes'           => ['nullable', 'string'],
+            'recipient_name'   => ['required', 'string', 'max:255'],
+            'recipient_phone'  => ['required', 'string', 'regex:/^[0-9]+$/', 'min:8', 'max:20'],
+            'notes'            => ['nullable', 'string'],
         ], [
-            'recipient_name.required'  => 'Nama penerima wajib diisi.',
-            'recipient_phone.required' => 'Nomor HP penerima wajib diisi.',
-            'full_address.required'    => 'Alamat pengiriman wajib diisi.',
-            'shipping_service.required'=> 'Pilih layanan pengiriman.',
-            'payment_method.required'  => 'Pilih metode pembayaran.',
+            'recipient_name.required'  => 'Nama pembeli / pemengambil pesanan wajib diisi.',
+            'recipient_phone.required' => 'Nomor WhatsApp / Telepon wajib diisi.',
+            'recipient_phone.regex'    => 'Nomor WhatsApp hanya boleh berisi angka.',
         ]);
 
-        $cart = Cart::where('user_id', $user->id)->with('cartItems.product')->first();
+        $cart = $this->getCartForCheckout();
+
         if (!$cart || $cart->cartItems->count() === 0) {
-            return redirect()->route('cart.index')->with('error', 'Keranjang belanja Anda kosong.');
+            return redirect()->route('cart.index')->with('error', 'Keranjang belanja kosong.');
         }
 
-        // Verify stock for all items
+        // Backend Expiry Guard: Prevent checkout if any item is expired
         foreach ($cart->cartItems as $item) {
-            if ($item->product->stock < $item->quantity) {
-                return back()->with('error', 'Stok produk "' . $item->product->name . '" tidak mencukupi (tersisa: ' . $item->product->stock . ').');
+            if ($item->product->is_expired) {
+                return redirect()->route('cart.index')->with('error', 'Pesanan tidak dapat diproses karena produk "' . $item->product->name . '" telah melewati tanggal kedaluwarsa. Silakan hapus produk tersebut dari keranjang.');
             }
         }
 
-        // Shipping Costs Map
-        $shippingCosts = [
-            'instant' => 10000,
-            'reguler' => 15000,
-            'express' => 25000,
-        ];
-        $shippingCost = $shippingCosts[$request->shipping_service] ?? 15000;
+        // Check stock availability (accounting for packaging multiplier)
+        foreach ($cart->cartItems as $item) {
+            $multiplier = $item->packaging ? $item->packaging->multiplier_qty : 1;
+            $requiredPcs = $item->quantity * $multiplier;
+            if ($item->product->stock < $requiredPcs) {
+                return back()->with('error', 'Stok produk "' . $item->product->name . '" tidak mencukupi (Tersisa: ' . $item->product->stock . ' Pcs). Pilihan ' . ($item->packaging_name ?? '1 Pcs') . ' membutuhkan ' . $requiredPcs . ' Pcs.');
+            }
+        }
 
-        $subtotal = $cart->cartItems->sum('total_price');
-        $grandTotal = $subtotal + $shippingCost;
+        $addresses = Address::where('user_id', Auth::id())->get();
+        $selectedAddress = $addresses->where('is_primary', true)->first() ?? $addresses->first();
+        $fullAddress = $request->input('full_address', $selectedAddress ? $selectedAddress->full_address : 'Pengambilan Langsung di Toko KlikKartini (Genuk, Semarang)');
 
         DB::beginTransaction();
         try {
-            // Save address if user created/edited
-            $address = Address::create([
-                'user_id'        => $user->id,
-                'recipient_name' => $request->recipient_name,
-                'phone'          => $request->recipient_phone,
-                'address_label'  => 'Alamat Pengiriman',
-                'full_address'   => $request->full_address,
-                'is_primary'     => ($user->addresses()->count() === 0),
-            ]);
+            // Recalculate subtotal strictly from actual database packaging/product prices
+            $subtotal = 0;
+            $itemsToCreate = [];
 
-            // Generate Invoice
+            foreach ($cart->cartItems as $item) {
+                $actualPrice  = $item->unit_price;
+                $itemSubtotal = $actualPrice * $item->quantity;
+                $subtotal    += $itemSubtotal;
+
+                $itemsToCreate[] = [
+                    'product_id'           => $item->product_id,
+                    'product_packaging_id' => $item->product_packaging_id,
+                    'packaging_name'       => $item->packaging_name,
+                    'product_name'         => $item->product->name . ($item->packaging_name ? ' (' . $item->packaging_name . ')' : ''),
+                    'product_price'        => $actualPrice,
+                    'discount_price'       => $item->product->discount_price,
+                    'quantity'             => $item->quantity,
+                    'subtotal'             => $itemSubtotal,
+                    'weight_grams'         => ($item->product->weight_grams ?? 100) * $item->quantity * ($item->packaging ? $item->packaging->multiplier_qty : 1),
+                    'product'              => $item->product,
+                    'packaging'            => $item->packaging,
+                ];
+            }
+
+            // Click & Collect System: Fixed Rp 0 Ongkir
+            $shippingCost = 0;
+            $grandTotal   = $subtotal;
+
             $invoiceNumber = Helper::generateInvoiceNumber();
 
             $order = Order::create([
-                'invoice_number' => $invoiceNumber,
-                'user_id'        => $user->id,
-                'address_id'     => $address->id,
-                'recipient_name' => $request->recipient_name,
-                'recipient_phone' => $request->recipient_phone,
-                'full_address'   => $request->full_address,
-                'status'         => 'Menunggu Pembayaran',
-                'subtotal'       => $subtotal,
-                'shipping_cost'  => $shippingCost,
-                'discount_total' => 0,
-                'grand_total'    => $grandTotal,
-                'payment_method' => $request->payment_method,
-                'notes'          => $request->notes,
+                'user_id'          => Auth::id(),
+                'address_id'       => $selectedAddress ? $selectedAddress->id : null,
+                'invoice_number'   => $invoiceNumber,
+                'recipient_name'   => $request->recipient_name,
+                'recipient_phone'  => $request->recipient_phone,
+                'full_address'     => $fullAddress,
+                'fulfillment_type' => 'pickup',
+                'payment_method'   => 'Midtrans Snap',
+                'subtotal'         => $subtotal,
+                'shipping_cost'    => $shippingCost,
+                'grand_total'      => $grandTotal,
+                'status'           => 'Menunggu Pembayaran',
+                'notes'            => ($request->notes ? $request->notes . ' | ' : '') . 'Metode: Ambil Langsung di Toko KlikKartini',
             ]);
 
-            // Create Order Items & Deduct Stock automatically
-            foreach ($cart->cartItems as $item) {
-                OrderItem::create([
-                    'order_id'       => $order->id,
-                    'product_id'     => $item->product_id,
-                    'product_name'   => $item->product->name,
-                    'product_price'  => $item->product->price,
-                    'discount_price' => $item->product->discount_price,
-                    'quantity'       => $item->quantity,
-                    'subtotal'       => $item->total_price,
-                    'weight_grams'   => $item->product->weight_grams * $item->quantity,
-                ]);
+            // Save Order Items & Deduct Stock in Pcs
+            foreach ($itemsToCreate as $itemData) {
+                $product = $itemData['product'];
+                $packaging = $itemData['packaging'];
+                unset($itemData['product'], $itemData['packaging']);
 
-                // Deduct Product Stock
-                $item->product->decrement('stock', $item->quantity);
+                $itemData['order_id'] = $order->id;
+                OrderItem::create($itemData);
+
+                // Auto Deduct Stock in Pcs
+                $multiplier = $packaging ? $packaging->multiplier_qty : 1;
+                $deductPcs = $itemData['quantity'] * $multiplier;
+                $product->decrement('stock', $deductPcs);
             }
 
-            // Initial Payment Entry
-            Payment::create([
-                'order_id'       => $order->id,
-                'payment_method' => $request->payment_method,
-                'payment_status' => 'pending',
-                'amount'         => $grandTotal,
-            ]);
-
-            // Clear Cart
+            // Clear Cart only after order is created successfully
             $cart->cartItems()->delete();
             $cart->update(['total_price' => 0]);
 
             DB::commit();
 
-            return redirect()->route('orders.show', $order->id)
-                ->with('success', 'Pesanan Anda berhasil dibuat dengan Invoice ' . $invoiceNumber . '. Silakan lakukan pembayaran!');
+            return redirect()->route('orders.show', $order->id)->with('success', 'Pesanan Anda berhasil dibuat! Silakan selesaikan pembayaran melalui Midtrans.');
 
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Terjadi kesalahan saat memproses pesanan: ' . $e->getMessage());
+            return back()->with('error', 'Gagal memproses pesanan: ' . $e->getMessage());
         }
     }
 }

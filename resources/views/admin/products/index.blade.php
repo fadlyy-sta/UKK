@@ -11,8 +11,11 @@
             <a href="{{ route('admin.products.create') }}" class="btn btn-success fw-bold px-3 py-2 rounded-3">
                 <i class="fas fa-plus me-1"></i> Tambah Produk Baru
             </a>
-            <a href="{{ route('admin.products.trash') }}" class="btn btn-outline-danger fw-semibold px-3 py-2 rounded-3 position-relative">
-                <i class="fas fa-trash-alt me-1"></i> Sampah Produk
+            <a href="{{ route('admin.expiry.index') }}" class="btn btn-outline-danger fw-semibold px-3 py-2 rounded-3">
+                <i class="fas fa-calendar-times me-1"></i> Expiry Monitoring
+            </a>
+            <a href="{{ route('admin.products.trash') }}" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 position-relative">
+                <i class="fas fa-trash-alt me-1"></i> Sampah
                 @if($trashedCount > 0)
                     <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
                         {{ $trashedCount }}
@@ -22,7 +25,7 @@
         </div>
 
         <!-- Search & Filter Form -->
-        <form action="{{ route('admin.products.index') }}" method="GET" class="d-flex gap-2">
+        <form action="{{ route('admin.products.index') }}" method="GET" class="d-flex flex-wrap gap-2">
             <input type="text" name="search" class="form-control form-control-sm bg-light" placeholder="Cari produk..." value="{{ request('search') }}">
             
             <select name="category_id" class="form-select form-select-sm bg-light" onchange="this.form.submit()">
@@ -30,6 +33,14 @@
                 @foreach($categories as $cat)
                     <option value="{{ $cat->id }}" {{ request('category_id') == $cat->id ? 'selected' : '' }}>{{ $cat->name }}</option>
                 @endforeach
+            </select>
+
+            <select name="sort" class="form-select form-select-sm bg-light" onchange="this.form.submit()">
+                <option value="latest" {{ request('sort') == 'latest' ? 'selected' : '' }}>Terbaru</option>
+                <option value="expired_asc" {{ request('sort') == 'expired_asc' ? 'selected' : '' }}>Terdekat Expired</option>
+                <option value="price_low" {{ request('sort') == 'price_low' ? 'selected' : '' }}>Harga Termurah</option>
+                <option value="price_high" {{ request('sort') == 'price_high' ? 'selected' : '' }}>Harga Termahal</option>
+                <option value="stock_low" {{ request('sort') == 'stock_low' ? 'selected' : '' }}>Stok Terendah</option>
             </select>
 
             <button type="submit" class="btn btn-primary btn-sm px-3"><i class="fas fa-search"></i></button>
@@ -44,10 +55,10 @@
                     <th>Foto</th>
                     <th>Nama Produk</th>
                     <th>Kategori</th>
-                    <th class="text-end">Harga Base</th>
                     <th class="text-end">Harga Jual</th>
                     <th class="text-center">Stok</th>
-                    <th class="text-center">Status</th>
+                    <th class="text-center">Tgl Expired</th>
+                    <th class="text-center">Status Expiry</th>
                     <th class="text-center">Aksi</th>
                 </tr>
             </thead>
@@ -64,14 +75,6 @@
                         <td>
                             <span class="badge badge-category">{{ $product->category->name }}</span>
                         </td>
-                        <td class="text-end small">
-                            @if($product->discount_percent > 0)
-                                <span class="text-muted text-decoration-line-through d-block extra-small">{{ \App\Helpers\Helper::rp($product->price) }}</span>
-                                <span class="badge bg-danger extra-small">-{{ $product->discount_percent }}%</span>
-                            @else
-                                {{ \App\Helpers\Helper::rp($product->price) }}
-                            @endif
-                        </td>
                         <td class="text-end fw-bold text-success">
                             {{ \App\Helpers\Helper::rp($product->effective_price) }}
                         </td>
@@ -82,12 +85,11 @@
                                 <span class="badge bg-success-subtle text-success rounded-pill px-3 py-1">{{ $product->stock }} Pcs</span>
                             @endif
                         </td>
+                        <td class="text-center extra-small font-monospace">
+                            {{ $product->expired_at ? \App\Helpers\Helper::tgl_indo($product->expired_at) : 'Belum diisi' }}
+                        </td>
                         <td class="text-center">
-                            @if($product->status === 'active')
-                                <span class="badge bg-success px-2 py-1">Aktif</span>
-                            @else
-                                <span class="badge bg-secondary px-2 py-1">Nonaktif</span>
-                            @endif
+                            {!! $product->expiry_badge !!}
                         </td>
                         <td class="text-center">
                             <div class="d-flex justify-content-center gap-2">

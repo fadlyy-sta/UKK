@@ -3,152 +3,185 @@
 @section('title', 'Profil Saya - KlikKartini')
 
 @section('content')
-<div class="py-3 bg-light border-bottom">
+<div class="py-4 bg-light border-bottom">
     <div class="container">
-        <h4 class="fw-bold text-dark mb-0"><i class="fas fa-user-circle text-success me-2"></i> Pengaturan Profil Akun</h4>
+        <h3 class="fw-extrabold text-dark mb-1"><i class="fas fa-user-circle text-success me-2"></i> Profil & Pengaturan Akun</h3>
+        <span class="text-muted small">Kelola informasi pribadi, foto profil, dan kata sandi Anda</span>
     </div>
 </div>
 
 <div class="py-5">
     <div class="container">
-        <div class="row g-4">
-            <!-- Left Info Sidebar -->
-            <div class="col-lg-4">
+        <div class="row g-4 justify-content-center">
+            <!-- Sidebar Profile Card & Avatar Preview / Zoom -->
+            <div class="col-lg-5 col-md-6">
                 <div class="card card-modern p-4 text-center">
-                    <img src="{{ $user->avatar ?? 'https://ui-avatars.com/api/?name=' . urlencode($user->name) . '&background=16A34A&color=fff' }}" class="rounded-circle mx-auto mb-3 border border-3 border-success" width="100" height="100" style="object-fit: cover;">
-                    <h5 class="fw-bold text-dark mb-1">{{ $user->name }}</h5>
-                    <span class="badge bg-success-subtle text-success px-3 py-1 rounded-pill mb-3">{{ ucfirst($user->role) }}</span>
-
-                    <div class="text-start border-top pt-3 extra-small text-secondary">
-                        <div class="mb-2"><i class="fas fa-envelope me-2 text-success"></i> {{ $user->email }}</div>
-                        <div class="mb-2"><i class="fas fa-phone me-2 text-success"></i> {{ $user->phone ?? 'Belum diisi' }}</div>
-                        <div><i class="fas fa-calendar-alt me-2 text-success"></i> Bergabung {{ \App\Helpers\Helper::tgl_indo($user->created_at) }}</div>
+                    <div class="position-relative d-inline-block mx-auto mb-3">
+                        @php
+                            $userAvatar = Auth::user()->profile_photo_url;
+                        @endphp
+                        <!-- Clickable Avatar Image for Lightbox Zoom -->
+                        <img id="avatarImageDisplay" src="{{ $userAvatar }}" class="rounded-circle border border-4 border-success-subtle shadow-sm cursor-pointer hover-zoom" width="140" height="140" style="object-fit: cover; transition: transform 0.2s;" title="Klik untuk memperbesar (Zoom)" onclick="openAvatarZoomModal('{{ $userAvatar }}')">
+                        
+                        <button type="button" class="btn btn-sm btn-light rounded-circle shadow position-absolute bottom-0 end-0 border" title="Perbesar Foto" onclick="openAvatarZoomModal(document.getElementById('avatarImageDisplay').src)">
+                            <i class="fas fa-search-plus text-success"></i>
+                        </button>
                     </div>
-                </div>
-            </div>
 
-            <!-- Right Forms Tabs -->
-            <div class="col-lg-8">
-                <!-- Update Profile Info Form -->
-                <div class="card card-modern p-4 mb-4">
-                    <h5 class="fw-bold text-dark mb-3"><i class="fas fa-edit text-success me-2"></i> Edit Data Diri</h5>
+                    <h5 class="fw-bold text-dark mb-1">{{ Auth::user()->name }}</h5>
+                    <span class="badge bg-success-subtle text-success rounded-pill px-3 py-1 mb-3 align-self-center">
+                        <i class="fas fa-shield-alt me-1"></i> Pelanggan Terverifikasi
+                    </span>
 
                     <form action="{{ route('profile.update') }}" method="POST" enctype="multipart/form-data">
                         @csrf
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-6">
-                                <label class="form-label fw-semibold small text-dark">Nama Lengkap</label>
-                                <input type="text" name="name" class="form-control bg-light" value="{{ old('name', $user->name) }}" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-semibold small text-dark">Email Address</label>
-                                <input type="email" name="email" class="form-control bg-light" value="{{ old('email', $user->email) }}" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-semibold small text-dark">Nomor Telepon / WA</label>
-                                <input type="text" name="phone" class="form-control bg-light" value="{{ old('phone', $user->phone) }}" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-semibold small text-dark">Foto Profil (Avatar)</label>
-                                <input type="file" name="avatar" class="form-control bg-light" accept="image/*">
+                        <div class="mb-3">
+                            <label for="avatarInput" class="btn btn-outline-success btn-sm w-100 rounded-pill fw-semibold">
+                                <i class="fas fa-camera me-1"></i> Pilih Foto Profil Baru
+                            </label>
+                            <input type="file" id="avatarInput" name="avatar" class="d-none" accept="image/jpeg,image/png,image/jpg,image/webp" onchange="previewAvatar(this)">
+                            <small class="text-muted extra-small d-block mt-1">Format: JPG, JPEG, PNG, WEBP (Max 2MB)</small>
+                        </div>
+
+                        <!-- Real-time Preview Container (hidden by default until file chosen) -->
+                        <div id="previewContainer" class="d-none mb-3 p-3 bg-light rounded-4 border">
+                            <span class="text-muted extra-small d-block mb-2">Pratinjau Foto Baru:</span>
+                            <img id="avatarPreviewImg" class="rounded-circle mb-3 shadow-sm border" width="90" height="90" style="object-fit: cover;">
+                            <div class="d-flex gap-2 justify-content-center">
+                                <button type="submit" class="btn btn-success btn-sm rounded-pill px-3 fw-bold">
+                                    <i class="fas fa-save me-1"></i> Simpan Foto
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="cancelAvatarPreview()">
+                                    Batal
+                                </button>
                             </div>
                         </div>
 
-                        <button type="submit" class="btn btn-kk-primary btn-sm fw-bold px-4">
-                            Simpan Perubahan Profil
+                        <div class="mb-3 text-start">
+                            <label class="form-label fw-semibold small text-dark">Nama Lengkap</label>
+                            <input type="text" name="name" class="form-control form-control-sm" value="{{ old('name', Auth::user()->name) }}" required>
+                        </div>
+
+                        <div class="mb-3 text-start">
+                            <label class="form-label fw-semibold small text-dark">Alamat Email</label>
+                            <input type="email" name="email" class="form-control form-control-sm" value="{{ old('email', Auth::user()->email) }}" required>
+                        </div>
+
+                        <div class="mb-3 text-start">
+                            <label class="form-label fw-semibold small text-dark">Nomor WhatsApp / HP (Angka Saja)</label>
+                            <input type="tel" inputmode="numeric" name="phone" class="form-control form-control-sm" value="{{ old('phone', Auth::user()->phone) }}" placeholder="081234567890" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+                            <small class="text-muted extra-small">Digunakan untuk konfirmasi dan pengambilan pesanan di toko</small>
+                        </div>
+
+                        <button type="submit" class="btn btn-kk-primary w-100 py-2 fw-semibold">
+                            <i class="fas fa-user-edit me-1"></i> Perbarui Profil
                         </button>
                     </form>
                 </div>
+            </div>
 
-                <!-- Address Management Card -->
+            <!-- Main Content: Password -->
+            <div class="col-lg-7 col-md-6">
+                <!-- Change Password Card -->
                 <div class="card card-modern p-4 mb-4">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h5 class="fw-bold text-dark mb-0"><i class="fas fa-map-marked-alt text-danger me-2"></i> Daftar Alamat Tersimpan</h5>
-                        <button class="btn btn-outline-success btn-sm rounded-pill fw-bold" data-bs-toggle="collapse" data-bs-target="#addAddressCollapse">
-                            <i class="fas fa-plus me-1"></i> Tambah Alamat
-                        </button>
-                    </div>
-
-                    <!-- Collapsible Add Address Form -->
-                    <div class="collapse mb-4" id="addAddressCollapse">
-                        <div class="card p-3 bg-light border-0">
-                            <h6 class="fw-bold text-dark mb-3">Form Alamat Baru</h6>
-                            <form action="{{ route('profile.address.store') }}" method="POST">
-                                @csrf
-                                <div class="row g-3 mb-3">
-                                    <div class="col-md-6">
-                                        <input type="text" name="recipient_name" class="form-control form-control-sm" placeholder="Nama Penerima" required>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <input type="text" name="phone" class="form-control form-control-sm" placeholder="Nomor HP" required>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <input type="text" name="address_label" class="form-control form-control-sm" placeholder="Label (Rumah / Kantor)" required>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <input type="text" name="city" class="form-control form-control-sm" placeholder="Kota / Kabupaten" required>
-                                    </div>
-                                    <div class="col-12">
-                                        <textarea name="full_address" class="form-control form-control-sm" rows="2" placeholder="Alamat Lengkap (Jalan, RT/RW, Kecamatan...)" required></textarea>
-                                    </div>
-                                </div>
-                                <button type="submit" class="btn btn-success btn-sm fw-bold">Simpan Alamat</button>
-                            </form>
-                        </div>
-                    </div>
-
-                    <!-- Addresses List -->
-                    <div class="d-flex flex-column gap-3">
-                        @forelse($user->addresses as $addr)
-                            <div class="card p-3 border rounded-3 d-flex flex-row justify-content-between align-items-center">
-                                <div>
-                                    <span class="badge bg-secondary mb-1">{{ $addr->address_label }}</span>
-                                    @if($addr->is_primary)
-                                        <span class="badge bg-success mb-1">Utama</span>
-                                    @endif
-                                    <h6 class="fw-bold text-dark mb-1 small">{{ $addr->recipient_name }} ({{ $addr->phone }})</h6>
-                                    <p class="text-secondary extra-small mb-0">{{ $addr->full_address }}, {{ $addr->city }}</p>
-                                </div>
-                                <form action="{{ route('profile.address.delete', $addr->id) }}" method="POST">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-link text-danger p-0" title="Hapus Alamat"><i class="fas fa-trash-alt"></i></button>
-                                </form>
-                            </div>
-                        @empty
-                            <p class="text-muted small mb-0">Belum ada alamat tersimpan.</p>
-                        @endforelse
-                    </div>
-                </div>
-
-                <!-- Update Password Form -->
-                <div class="card card-modern p-4">
-                    <h5 class="fw-bold text-dark mb-3"><i class="fas fa-lock text-warning me-2"></i> Ubah Password</h5>
-
+                    <h5 class="fw-bold text-dark mb-3 border-bottom pb-2"><i class="fas fa-key text-success me-2"></i> Ubah Kata Sandi</h5>
                     <form action="{{ route('profile.password') }}" method="POST">
                         @csrf
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-4">
+                        <div class="row g-3">
+                            <div class="col-12">
                                 <label class="form-label fw-semibold small text-dark">Password Saat Ini</label>
-                                <input type="password" name="current_password" class="form-control bg-light" required>
+                                <input type="password" name="current_password" class="form-control form-control-sm" required>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-12">
                                 <label class="form-label fw-semibold small text-dark">Password Baru</label>
-                                <input type="password" name="password" class="form-control bg-light" required>
+                                <input type="password" name="password" class="form-control form-control-sm" required>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-12">
                                 <label class="form-label fw-semibold small text-dark">Konfirmasi Password Baru</label>
-                                <input type="password" name="password_confirmation" class="form-control bg-light" required>
+                                <input type="password" name="password_confirmation" class="form-control form-control-sm" required>
                             </div>
                         </div>
-
-                        <button type="submit" class="btn btn-warning btn-sm fw-bold px-4">
-                            Perbarui Password
-                        </button>
+                        <div class="mt-3 text-end">
+                            <button type="submit" class="btn btn-outline-success btn-sm px-4 fw-bold">
+                                Update Password
+                            </button>
+                        </div>
                     </form>
+                </div>
+
+                <!-- Store Location Info Card -->
+                <div class="card card-modern p-4">
+                    <h5 class="fw-bold text-dark mb-3 border-bottom pb-2"><i class="fas fa-store text-success me-2"></i> Informasi Pengambilan Pesanan</h5>
+                    <div class="p-3 bg-light rounded-4 border">
+                        <strong class="text-dark d-block mb-1 fs-6"><i class="fas fa-building text-success me-2"></i> Toko Kartini</strong>
+                        <p class="text-secondary small mb-2">
+                            2FQ9+FV2, Jl. Karang Tengah II, Gebangsari, Kecamatan Genuk, Kota Semarang, Jawa Tengah 50117
+                        </p>
+                        <span class="badge bg-success-subtle text-success border border-success extra-small">
+                            <i class="fas fa-shopping-bag me-1"></i> Sistem Pesanan: PICKUP ONLY (Ambil di Toko)
+                        </span>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<!-- Modal Lightbox Avatar Zoom -->
+<div class="modal fade" id="zoomAvatarModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 rounded-4 overflow-hidden shadow-lg bg-dark text-white">
+            <div class="modal-header border-0 pb-0">
+                <h6 class="modal-title fw-bold text-white small"><i class="fas fa-user-circle me-1 text-success"></i> Foto Profil {{ Auth::user()->name }}</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center p-3">
+                <img id="zoomedAvatarImg" src="" class="img-fluid rounded-4 shadow" style="max-height: 350px; width: 100%; object-fit: cover;">
+            </div>
+        </div>
+    </div>
+</div>
+@endsection
+
+@section('scripts')
+<script>
+    // Real-time Avatar Preview Function
+    function previewAvatar(input) {
+        if (input.files && input.files[0]) {
+            const file = input.files[0];
+
+            // Validate File Size (max 2MB)
+            if (file.size > 2 * 1024 * 1024) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Ukuran File Terlalu Besar',
+                    text: 'Ukuran file foto maksimal adalah 2MB.',
+                    confirmButtonColor: '#16A34A',
+                    customClass: { popup: 'rounded-4' }
+                });
+                input.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('avatarPreviewImg').src = e.target.result;
+                document.getElementById('previewContainer').classList.remove('d-none');
+            }
+            reader.readAsDataURL(file);
+        }
+    }
+
+    function cancelAvatarPreview() {
+        document.getElementById('avatarInput').value = '';
+        document.getElementById('previewContainer').classList.add('d-none');
+    }
+
+    // Lightbox Avatar Zoom Function
+    function openAvatarZoomModal(imgSrc) {
+        document.getElementById('zoomedAvatarImg').src = imgSrc;
+        const modal = new bootstrap.Modal(document.getElementById('zoomAvatarModal'));
+        modal.show();
+    }
+</script>
 @endsection

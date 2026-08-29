@@ -7,6 +7,9 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\WishlistController;
+use App\Http\Controllers\MidtransNotificationController;
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
@@ -18,6 +21,7 @@ use App\Http\Controllers\Admin\AdminCategoryController;
 use App\Http\Controllers\Admin\AdminCustomerController;
 use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\AdminReportController;
+use App\Http\Controllers\Admin\AdminExpiryController;
 
 /*
 |--------------------------------------------------------------------------
@@ -28,9 +32,21 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/tentang-kami', [HomeController::class, 'about'])->name('about');
 Route::get('/cara-belanja', [HomeController::class, 'howToShop'])->name('howToShop');
 Route::get('/kontak', [HomeController::class, 'contact'])->name('contact');
+Route::get('/pickup-info', [HomeController::class, 'pickupInfo'])->name('pickupInfo');
 
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
+
+// Public Wishlist Toggle Endpoint (Graceful Login Prompt for Guests)
+Route::post('/wishlist/toggle/{product}', [WishlistController::class, 'toggle'])->name('wishlist.toggle');
+
+/*
+|--------------------------------------------------------------------------
+| Midtrans HTTP Webhook Notification Routes (Exempt from CSRF)
+|--------------------------------------------------------------------------
+*/
+Route::post('/midtrans/notification', [MidtransNotificationController::class, 'handle'])->name('midtrans.notification');
+Route::post('/api/midtrans/notification', [MidtransNotificationController::class, 'handle']);
 
 /*
 |--------------------------------------------------------------------------
@@ -71,12 +87,23 @@ Route::middleware(['auth', \App\Http\Middleware\UserMiddleware::class])->group(f
 
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+    Route::get('/orders/{order}/snap-token', [OrderController::class, 'getSnapToken'])->name('orders.snapToken');
     Route::post('/orders/{order}/upload-payment', [OrderController::class, 'uploadPaymentProof'])->name('orders.uploadPayment');
+    Route::post('/orders/{order}/confirm-received', [OrderController::class, 'confirmReceived'])->name('orders.confirmReceived');
+
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/{id}/read', [NotificationController::class, 'read'])->name('notifications.read');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.readAll');
+
+    Route::get('/wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
+    Route::delete('/wishlist/{id}', [WishlistController::class, 'destroy'])->name('wishlist.destroy');
 
     Route::get('/profile', [ProfileController::class, 'index'])->name('profile.index');
     Route::post('/profile/update', [ProfileController::class, 'updateProfile'])->name('profile.update');
     Route::post('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
     Route::post('/profile/address', [ProfileController::class, 'storeAddress'])->name('profile.address.store');
+    Route::put('/profile/address/{address}', [ProfileController::class, 'updateAddress'])->name('profile.address.update');
+    Route::post('/profile/address/{address}/primary', [ProfileController::class, 'setPrimaryAddress'])->name('profile.address.primary');
     Route::delete('/profile/address/{address}', [ProfileController::class, 'deleteAddress'])->name('profile.address.delete');
 });
 
@@ -87,6 +114,9 @@ Route::middleware(['auth', \App\Http\Middleware\UserMiddleware::class])->group(f
 */
 Route::middleware(['auth', \App\Http\Middleware\AdminMiddleware::class])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+
+    // Monitoring Expiry Page
+    Route::get('/expiry-monitoring', [AdminExpiryController::class, 'index'])->name('expiry.index');
 
     // Products Management with Trash & Soft Delete
     Route::get('/products/trash', [AdminProductController::class, 'trash'])->name('products.trash');

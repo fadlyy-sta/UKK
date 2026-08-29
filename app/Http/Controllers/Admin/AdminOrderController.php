@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Notifications\OrderReadyForPickupNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class AdminOrderController extends Controller
 {
@@ -31,8 +33,8 @@ class AdminOrderController extends Controller
             'Semua'               => Order::count(),
             'Menunggu Pembayaran' => Order::where('status', 'Menunggu Pembayaran')->count(),
             'Diproses'            => Order::where('status', 'Diproses')->count(),
-            'Dikemas'             => Order::where('status', 'Dikemas')->count(),
-            'Dikirim'             => Order::where('status', 'Dikirim')->count(),
+            'Siap Diambil'        => Order::where('status', 'Siap Diambil')->count(),
+            'Sudah Diambil'       => Order::where('status', 'Sudah Diambil')->count(),
             'Selesai'             => Order::where('status', 'Selesai')->count(),
             'Dibatalkan'          => Order::where('status', 'Dibatalkan')->count(),
         ];
@@ -49,25 +51,30 @@ class AdminOrderController extends Controller
     public function updateStatus(Request $request, Order $order)
     {
         $request->validate([
-            'status'          => ['required', 'in:Menunggu Pembayaran,Diproses,Dikemas,Dikirim,Selesai,Dibatalkan'],
-            'tracking_number' => ['nullable', 'string', 'max:255'],
+            'status' => ['required', 'in:Menunggu Pembayaran,Diproses,Dikemas,Dikirim,Sudah Tiba,Siap Diambil,Sudah Diambil,Selesai,Dibatalkan'],
         ]);
 
-        $order->status = $request->status;
+        $oldStatus = $order->status;
+        $newStatus = $request->status;
 
-        if ($request->filled('tracking_number')) {
-            $order->tracking_number = $request->tracking_number;
-        }
+        $order->status = $newStatus;
 
-        if ($request->status === 'Selesai' && !$order->paid_at) {
-            $order->paid_at = now();
-            if ($order->payment) {
-                $order->payment->update(['payment_status' => 'paid', 'paid_at' => now()]);
-            }
+        if (in_array($newStatus, ['Sudah Diambil', 'Selesai'])) {
+            $order->received_at = $order->received_at ?? now();
+            $order->paid_at = $order->paid_at ?? now();
         }
 
         $order->save();
 
-        return redirect()->back()->with('success', 'Status pesanan ' . $order->invoice_number . ' berhasil diubah menjadi: ' . $order->status);
+        // Dispatch Notification ONLY when transitioning to "Siap Diambil" from a different status
+        if ($oldStatus !== 'Siap Diambil' && $newStatus === 'Siap Diambil' && $order->user) {
+            try {
+                $order->user->notify(new OrderReadyForPickupNotification($order));
+            } catch (\Exception $e) {
+                Log::warning("Gagal mengirim notifikasi Siap Diambil untuk order #{$order->id}: " . $e->getMessage());
+            }
+        }
+
+        return back()->with('success', 'Status pesanan #' . $order->invoice_number . ' berhasil diperbarui menjadi "' . $order->status . '". Notifikasi telah dikirim ke pelanggan.');
     }
 }
