@@ -10,11 +10,17 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use Throwable;
 
+/**
+ * Controller ini bertugas mengelola keranjang belanja pelanggan.
+ * Menangani proses menambah produk, mengubah jumlah (quantity), menghapus produk dari keranjang, serta menggabungkan keranjang pengunjung (guest) ketika mereka melakukan login.
+ */
 class CartController extends Controller
 {
     /**
-     * Get or create the active cart for the current session or logged-in user,
+     * Mengambil keranjang yang sedang aktif atau membuat yang baru jika belum ada.
+     * Jika pengunjung (guest) login, keranjangnya akan digabungkan (merge) dengan keranjang akun mereka.
      * ensuring guest session items are seamlessly merged upon login.
      */
     private function getOrCreateCart()
@@ -108,143 +114,218 @@ class CartController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
-            'product_id'           => ['required', 'exists:products,id'],
-            'quantity'             => ['required', 'integer', 'min:1'],
-            'product_packaging_id' => ['nullable', 'exists:product_packagings,id'],
-        ]);
+        $isJsonRequest = $request->ajax() || $request->expectsJson() || $request->wantsJson() || $request->header('Accept') === 'application/json';
 
-        $product = Product::findOrFail($request->product_id);
+        try {
+            $request->validate([
+                'product_id'           => ['required', 'exists:products,id'],
+                'quantity'             => ['required', 'integer', 'min:1'],
+                'product_packaging_id' => ['nullable', 'exists:product_packagings,id'],
+            ]);
 
-        // Backend Expiry Guard: Prevent adding expired products
-        if ($product->is_expired) {
-            $msg = 'Produk "' . $product->name . '" sudah kedaluwarsa dan tidak tersedia untuk dibeli.';
-            if ($request->ajax()) {
-                return response()->json(['success' => false, 'message' => $msg], 422);
-            }
-            return back()->with('error', $msg);
-        }
+            $product = Product::findOrFail($request->product_id);
 
-        // Determine packaging details if selected
-        $packaging = null;
-        $unitPrice = $product->effective_price;
-        $packagingName = null;
-        $multiplierQty = 1;
-
-        if ($request->filled('product_packaging_id')) {
-            $packaging = ProductPackaging::where('product_id', $product->id)
-                ->where('id', $request->product_packaging_id)
-                ->first();
-
-            if ($packaging) {
-                $unitPrice     = $packaging->price;
-                $packagingName = $packaging->name;
-                $multiplierQty = $packaging->multiplier_qty;
-            }
-        }
-
-        // Calculate total required Pcs from product stock
-        $requiredPcs = $request->quantity * $multiplierQty;
-
-        if ($product->stock < $requiredPcs) {
-            $msg = 'Stok produk tidak mencukupi (Tersisa: ' . $product->stock . ' Pcs). Pilihan ' . ($packagingName ?? '1 Pcs') . ' membutuhkan ' . $requiredPcs . ' Pcs.';
-            if ($request->ajax()) {
-                return response()->json(['success' => false, 'message' => $msg], 422);
-            }
-            return back()->with('error', $msg);
-        }
-
-        $cart = $this->getOrCreateCart();
-
-        $existingItem = CartItem::where('cart_id', $cart->id)
-            ->where('product_id', $product->id)
-            ->where('product_packaging_id', $packaging ? $packaging->id : null)
-            ->first();
-
-        if ($existingItem) {
-            $newQty = $existingItem->quantity + $request->quantity;
-            $newTotalPcs = $newQty * $multiplierQty;
-
-            if ($newTotalPcs > $product->stock) {
-                $msg = 'Jumlah total melebihi stok yang tersedia (' . $product->stock . ' Pcs).';
-                if ($request->ajax()) {
+            // Backend Expiry Guard: Prevent adding expired products
+            if ($product->is_expired) {
+                $msg = 'Produk "' . $product->name . '" sudah kedaluwarsa dan tidak tersedia untuk dibeli.';
+                if ($isJsonRequest) {
                     return response()->json(['success' => false, 'message' => $msg], 422);
                 }
                 return back()->with('error', $msg);
             }
 
-            $existingItem->update([
-                'quantity'    => $newQty,
-                'unit_price'  => $unitPrice,
-                'total_price' => $newQty * $unitPrice,
-            ]);
-        } else {
-            CartItem::create([
-                'cart_id'              => $cart->id,
-                'product_id'           => $product->id,
-                'product_packaging_id' => $packaging ? $packaging->id : null,
-                'packaging_name'       => $packagingName,
-                'quantity'             => $request->quantity,
-                'unit_price'           => $unitPrice,
-                'total_price'          => $request->quantity * $unitPrice,
-            ]);
+            // Determine packaging details
+            $packaging = null;
+            $unitPrice = $product->effective_price;
+            $packagingName = null;
+            $multiplierQty = 1;
+
+            if ($request->filled('product_packaging_id')) {
+                $packaging = ProductPackaging::where('product_id', $product->id)
+                    ->where('id', $request->product_packaging_id)
+                    ->first();
+
+                if ($packaging) {
+                    $unitPrice     = $packaging->price;
+                    $packagingName = $packaging->name;
+                    $multiplierQty = $packaging->multiplier_qty;
+                }
+            } elseif ($product->packagings && $product->packagings->count() > 0) {
+                // Auto fallback to default packaging if packaging ID not specified
+                $defaultPkg = $product->packagings->where('is_default', true)->first() ?? $product->packagings->first();
+                if ($defaultPkg) {
+                    $packaging     = $defaultPkg;
+                    $unitPrice     = $defaultPkg->price;
+                    $packagingName = $defaultPkg->name;
+                    $multiplierQty = $defaultPkg->multiplier_qty;
+                }
+            }
+
+            // Calculate total required Pcs from product stock
+            $requiredPcs = $request->quantity * $multiplierQty;
+
+            if ($product->stock < $requiredPcs) {
+                $msg = 'Stok produk tidak mencukupi (Tersisa: ' . $product->stock . ' Pcs). Pilihan ' . ($packagingName ?? '1 Pcs') . ' membutuhkan ' . $requiredPcs . ' Pcs.';
+                if ($isJsonRequest) {
+                    return response()->json(['success' => false, 'message' => $msg], 422);
+                }
+                return back()->with('error', $msg);
+            }
+
+            $cart = $this->getOrCreateCart();
+
+            $existingItem = CartItem::where('cart_id', $cart->id)
+                ->where('product_id', $product->id)
+                ->where('product_packaging_id', $packaging ? $packaging->id : null)
+                ->first();
+
+            if ($existingItem) {
+                $newQty = $existingItem->quantity + $request->quantity;
+                $newTotalPcs = $newQty * $multiplierQty;
+
+                if ($newTotalPcs > $product->stock) {
+                    $msg = 'Jumlah total melebihi stok yang tersedia (' . $product->stock . ' Pcs).';
+                    if ($isJsonRequest) {
+                        return response()->json(['success' => false, 'message' => $msg], 422);
+                    }
+                    return back()->with('error', $msg);
+                }
+
+                $existingItem->update([
+                    'quantity'    => $newQty,
+                    'unit_price'  => $unitPrice,
+                    'total_price' => $newQty * $unitPrice,
+                ]);
+            } else {
+                CartItem::create([
+                    'cart_id'              => $cart->id,
+                    'product_id'           => $product->id,
+                    'product_packaging_id' => $packaging ? $packaging->id : null,
+                    'packaging_name'       => $packagingName,
+                    'quantity'             => $request->quantity,
+                    'unit_price'           => $unitPrice,
+                    'total_price'          => $request->quantity * $unitPrice,
+                ]);
+            }
+
+            $this->recalculateCartTotal($cart);
+
+            $displayName = $product->name . ($packagingName ? ' (' . $packagingName . ')' : '');
+
+            if ($isJsonRequest) {
+                return response()->json([
+                    'success'    => true,
+                    'message'    => 'Produk "' . $displayName . '" berhasil ditambahkan ke keranjang!',
+                    'cart_count' => $cart->cartItems()->sum('quantity')
+                ]);
+            }
+
+            return redirect()->route('cart.index')->with('success', 'Produk "' . $displayName . '" berhasil ditambahkan ke keranjang!');
+
+        } catch (Throwable $e) {
+            if ($isJsonRequest) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal memproses keranjang: ' . $e->getMessage()
+                ], 500);
+            }
+            return back()->with('error', 'Gagal memproses keranjang: ' . $e->getMessage());
         }
-
-        $this->recalculateCartTotal($cart);
-
-        $displayName = $product->name . ($packagingName ? ' (' . $packagingName . ')' : '');
-
-        if ($request->ajax()) {
-            return response()->json([
-                'success' => true,
-                'message' => 'Produk "' . $displayName . '" berhasil ditambahkan ke keranjang!',
-                'cart_count' => $cart->cartItems()->sum('quantity')
-            ]);
-        }
-
-        return redirect()->route('cart.index')->with('success', 'Produk "' . $displayName . '" berhasil ditambahkan ke keranjang!');
     }
 
     public function update(Request $request, $id)
     {
-        $request->validate([
-            'quantity' => ['required', 'integer', 'min:1'],
-        ]);
+        $isJsonRequest = $request->ajax() || $request->expectsJson() || $request->wantsJson() || $request->header('Accept') === 'application/json';
 
-        $cartItem = CartItem::with(['product', 'packaging'])->findOrFail($id);
+        try {
+            $request->validate([
+                'quantity' => ['required', 'integer', 'min:1'],
+            ]);
 
-        // Backend Expiry Guard
-        if ($cartItem->product->is_expired) {
-            return back()->with('error', 'Produk "' . $cartItem->product->name . '" sudah kedaluwarsa dan tidak dapat diperbarui.');
+            $cartItem = CartItem::with(['product', 'packaging'])->findOrFail($id);
+
+            // Backend Expiry Guard
+            if ($cartItem->product->is_expired) {
+                $msg = 'Produk "' . $cartItem->product->name . '" sudah kedaluwarsa dan tidak dapat diperbarui.';
+                if ($isJsonRequest) {
+                    return response()->json(['success' => false, 'message' => $msg], 422);
+                }
+                return back()->with('error', $msg);
+            }
+
+            $multiplierQty = $cartItem->packaging ? $cartItem->packaging->multiplier_qty : 1;
+            $requiredPcs = $request->quantity * $multiplierQty;
+
+            if ($requiredPcs > $cartItem->product->stock) {
+                $msg = 'Stok produk hanya tersisa ' . $cartItem->product->stock . ' Pcs.';
+                if ($isJsonRequest) {
+                    return response()->json(['success' => false, 'message' => $msg], 422);
+                }
+                return back()->with('error', $msg);
+            }
+
+            $unitPrice = $cartItem->packaging ? $cartItem->packaging->price : $cartItem->product->effective_price;
+            $cartItem->update([
+                'quantity'    => $request->quantity,
+                'unit_price'  => $unitPrice,
+                'total_price' => $request->quantity * $unitPrice,
+            ]);
+
+            $this->recalculateCartTotal($cartItem->cart);
+            $cartItem->cart->load('cartItems');
+
+            if ($isJsonRequest) {
+                return response()->json([
+                    'success'       => true,
+                    'message'       => 'Jumlah produk berhasil diperbarui.',
+                    'item_subtotal' => \App\Helpers\Helper::rp($cartItem->total_price),
+                    'cart_subtotal' => \App\Helpers\Helper::rp($cartItem->cart->total_price),
+                    'cart_count'    => $cartItem->cart->cartItems()->sum('quantity'),
+                ]);
+            }
+
+            return back()->with('success', 'Jumlah produk berhasil diperbarui.');
+
+        } catch (Throwable $e) {
+            if ($isJsonRequest) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            }
+            return back()->with('error', $e->getMessage());
         }
-
-        $multiplierQty = $cartItem->packaging ? $cartItem->packaging->multiplier_qty : 1;
-        $requiredPcs = $request->quantity * $multiplierQty;
-
-        if ($requiredPcs > $cartItem->product->stock) {
-            return back()->with('error', 'Stok produk hanya tersisa ' . $cartItem->product->stock . ' Pcs');
-        }
-
-        $unitPrice = $cartItem->packaging ? $cartItem->packaging->price : $cartItem->product->effective_price;
-        $cartItem->update([
-            'quantity'    => $request->quantity,
-            'unit_price'  => $unitPrice,
-            'total_price' => $request->quantity * $unitPrice,
-        ]);
-
-        $this->recalculateCartTotal($cartItem->cart);
-
-        return back()->with('success', 'Jumlah produk berhasil diperbarui.');
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        $cartItem = CartItem::findOrFail($id);
-        $cart = $cartItem->cart;
-        $cartItem->delete();
+        $isJsonRequest = $request->ajax() || $request->expectsJson() || $request->wantsJson() || $request->header('Accept') === 'application/json';
 
-        $this->recalculateCartTotal($cart);
+        try {
+            $cartItem = CartItem::findOrFail($id);
+            $cart = $cartItem->cart;
+            $cartItem->delete();
 
-        return back()->with('success', 'Produk berhasil dihapus dari keranjang.');
+            $this->recalculateCartTotal($cart);
+            $cart->load(['cartItems.product']);
+
+            $validSubtotal = $cart->cartItems->filter(fn($item) => !$item->product->is_expired)->sum('total_price');
+
+            if ($isJsonRequest) {
+                return response()->json([
+                    'success'        => true,
+                    'message'        => 'Produk berhasil dihapus dari keranjang.',
+                    'cart_count'     => $cart->cartItems()->sum('quantity'),
+                    'subtotal_rp'    => \App\Helpers\Helper::rp($validSubtotal),
+                    'grand_total_rp' => \App\Helpers\Helper::rp($validSubtotal),
+                    'is_empty'       => $cart->cartItems->count() === 0,
+                ]);
+            }
+
+            return back()->with('success', 'Produk berhasil dihapus dari keranjang.');
+
+        } catch (Throwable $e) {
+            if ($isJsonRequest) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            }
+            return back()->with('error', $e->getMessage());
+        }
     }
 }

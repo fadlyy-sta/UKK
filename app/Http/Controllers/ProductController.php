@@ -6,10 +6,19 @@ use App\Models\Product;
 use App\Models\Category;
 use Illuminate\Http\Request;
 
+/**
+ * Controller ini mengatur fitur katalog produk.
+ * Menangani pencarian, penyaringan (filter) berdasarkan kategori atau harga, pengurutan, dan tampilan detail produk.
+ */
 class ProductController extends Controller
 {
+    /**
+     * Menampilkan daftar produk beserta fitur pencarian dan filternya.
+     * Mendukung filter berdasarkan nama, kategori, status promo, dan rentang harga.
+     */
     public function index(Request $request)
     {
+        // Memulai query untuk mengambil produk yang berstatus aktif beserta relasinya
         $query = Product::where('status', 'active')->with(['category', 'primaryImage', 'images', 'packagings']);
 
         // Search
@@ -68,6 +77,10 @@ class ProductController extends Controller
         return view('products.index', compact('products', 'categories', 'selectedCategory'));
     }
 
+    /**
+     * Menampilkan detail informasi dari satu produk spesifik berdasarkan slug-nya.
+     * Juga memuat maksimal 4 produk lain dari kategori yang sama sebagai rekomendasi (Related Products).
+     */
     public function show($slug)
     {
         $product = Product::where('slug', $slug)

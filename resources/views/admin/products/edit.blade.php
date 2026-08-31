@@ -55,7 +55,7 @@
             </div>
         </div>
 
-        <div class="row g-3 mb-3">
+        <div class="row g-3 mb-4">
             <div class="col-md-4">
                 <label class="form-label fw-semibold small text-dark">Berat Kemasan (Gram)</label>
                 <input type="number" name="weight_grams" class="form-control bg-light" value="{{ old('weight_grams', $product->weight_grams) }}" required>
@@ -73,6 +73,62 @@
                     <option value="active" {{ $product->status == 'active' ? 'selected' : '' }}>Aktif (Tampil di Toko)</option>
                     <option value="inactive" {{ $product->status == 'inactive' ? 'selected' : '' }}>Nonaktif (Sembunyikan)</option>
                 </select>
+            </div>
+        </div>
+
+        <!-- 📦 DYNAMIC PACKAGING VARIANTS SECTION -->
+        <div class="card p-3 bg-light rounded-4 border mb-4">
+            <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+                <div>
+                    <h6 class="fw-bold text-dark mb-0"><i class="fas fa-boxes text-success me-2"></i> 📦 Opsi Kemasan & Satuan Produk</h6>
+                    <small class="text-muted extra-small">Tambahkan berbagai varian kemasan seperti 1 Pcs, 1 Pax, 1 Dus, 1 Botol, 1 Kg, dll.</small>
+                </div>
+                <button type="button" class="btn btn-success btn-sm rounded-pill font-semibold" onclick="addPackagingRow()">
+                    <i class="fas fa-plus me-1"></i> + Tambah Opsi Kemasan
+                </button>
+            </div>
+
+            <div id="packagingContainer" class="d-flex flex-column gap-2">
+                @if($product->packagings && $product->packagings->count() > 0)
+                    @foreach($product->packagings as $index => $pkg)
+                        <div class="row g-2 align-items-center packaging-row p-2 bg-white rounded-3 border">
+                            <div class="col-md-4">
+                                <label class="extra-small text-muted fw-bold mb-1">Nama Kemasan / Satuan</label>
+                                <input type="text" name="packagings[{{ $index }}][name]" class="form-control form-control-sm" placeholder="Contoh: 1 Pcs" value="{{ old('packagings.' . $index . '.name', $pkg->name) }}" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="extra-small text-muted fw-bold mb-1">Harga Kemasan (Rp)</label>
+                                <input type="number" name="packagings[{{ $index }}][price]" class="form-control form-control-sm" placeholder="Harga" value="{{ old('packagings.' . $index . '.price', (int)$pkg->price) }}" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="extra-small text-muted fw-bold mb-1">Jumlah Isi (Pcs)</label>
+                                <input type="number" name="packagings[{{ $index }}][multiplier_qty]" class="form-control form-control-sm" placeholder="1" value="{{ old('packagings.' . $index . '.multiplier_qty', $pkg->multiplier_qty ?? 1) }}" min="1">
+                            </div>
+                            <div class="col-md-1 text-center pt-3">
+                                <button type="button" class="btn btn-link text-danger p-0" onclick="removePackagingRow(this)"><i class="fas fa-trash-alt"></i></button>
+                            </div>
+                        </div>
+                    @endforeach
+                @else
+                    <!-- Fallback if product has no packagings -->
+                    <div class="row g-2 align-items-center packaging-row p-2 bg-white rounded-3 border">
+                        <div class="col-md-4">
+                            <label class="extra-small text-muted fw-bold mb-1">Nama Kemasan / Satuan</label>
+                            <input type="text" name="packagings[0][name]" class="form-control form-control-sm" placeholder="Contoh: 1 Pcs" value="1 Pcs" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="extra-small text-muted fw-bold mb-1">Harga Kemasan (Rp)</label>
+                            <input type="number" name="packagings[0][price]" class="form-control form-control-sm" placeholder="Harga" value="{{ (int)$product->effective_price }}" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="extra-small text-muted fw-bold mb-1">Jumlah Isi (Pcs)</label>
+                            <input type="number" name="packagings[0][multiplier_qty]" class="form-control form-control-sm" placeholder="1" value="1" min="1">
+                        </div>
+                        <div class="col-md-1 text-center pt-3">
+                            <button type="button" class="btn btn-link text-danger p-0" onclick="removePackagingRow(this)"><i class="fas fa-trash-alt"></i></button>
+                        </div>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -109,4 +165,44 @@
         </button>
     </form>
 </div>
+@endsection
+
+@section('scripts')
+<script>
+    let packagingIndex = {{ max($product->packagings ? $product->packagings->count() : 1, 1) }};
+
+    function addPackagingRow(name = '', price = '', multiplier = 1) {
+        const container = document.getElementById('packagingContainer');
+        const row = document.createElement('div');
+        row.className = 'row g-2 align-items-center packaging-row p-2 bg-white rounded-3 border';
+        row.innerHTML = `
+            <div class="col-md-4">
+                <label class="extra-small text-muted fw-bold mb-1">Nama Kemasan / Satuan</label>
+                <input type="text" name="packagings[${packagingIndex}][name]" class="form-control form-control-sm" placeholder="Contoh: 1 Pax / 1 Dus / 500 Gram" value="${name}" required>
+            </div>
+            <div class="col-md-4">
+                <label class="extra-small text-muted fw-bold mb-1">Harga Kemasan (Rp)</label>
+                <input type="number" name="packagings[${packagingIndex}][price]" class="form-control form-control-sm" placeholder="Harga Kemasan" value="${price}" required>
+            </div>
+            <div class="col-md-3">
+                <label class="extra-small text-muted fw-bold mb-1">Jumlah Isi (Pcs)</label>
+                <input type="number" name="packagings[${packagingIndex}][multiplier_qty]" class="form-control form-control-sm" placeholder="1" value="${multiplier}" min="1">
+            </div>
+            <div class="col-md-1 text-center pt-3">
+                <button type="button" class="btn btn-link text-danger p-0" onclick="removePackagingRow(this)"><i class="fas fa-trash-alt"></i></button>
+            </div>
+        `;
+        container.appendChild(row);
+        packagingIndex++;
+    }
+
+    function removePackagingRow(btn) {
+        const rows = document.querySelectorAll('.packaging-row');
+        if (rows.length > 1) {
+            btn.closest('.packaging-row').remove();
+        } else {
+            alert('Minimal harus ada 1 opsi kemasan produk!');
+        }
+    }
+</script>
 @endsection

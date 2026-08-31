@@ -7,8 +7,15 @@ use App\Models\Wishlist;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
+/**
+ * Controller ini mengatur fitur daftar keinginan (wishlist).
+ * Pengguna dapat menyimpan produk yang mereka minati ke dalam daftar ini untuk dibeli nanti.
+ */
 class WishlistController extends Controller
 {
+    /**
+     * Menampilkan daftar semua produk yang ada di dalam wishlist pengguna saat ini.
+     */
     public function index()
     {
         $user = Auth::user();
@@ -20,6 +27,10 @@ class WishlistController extends Controller
         return view('wishlist.index', compact('wishlists'));
     }
 
+    /**
+     * Menambahkan produk ke wishlist atau menghapusnya jika sudah ada di wishlist (sistem toggle).
+     * Memerlukan pengguna untuk login terlebih dahulu.
+     */
     public function toggle(Request $request, $productId)
     {
         if (!Auth::check()) {
@@ -67,6 +78,9 @@ class WishlistController extends Controller
         return back()->with('success', $message);
     }
 
+    /**
+     * Menghapus satu produk dari daftar wishlist secara spesifik.
+     */
     public function destroy($id)
     {
         $wishlist = Wishlist::where('user_id', Auth::id())->findOrFail($id);

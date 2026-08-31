@@ -7,7 +7,8 @@ use App\Models\Address;
 class ShippingService
 {
     /**
-     * Official Toko Kartini Location Coordinates & Address
+     * Koordinat dan Alamat Resmi Toko Kartini.
+     * Digunakan sebagai titik acuan lokasi toko fisik.
      * Google Maps Reference: -6.961364899564943, 110.46898666955299
      */
     public const STORE_LAT = -6.961364899564943;
@@ -20,7 +21,8 @@ class ShippingService
     public const MAX_SHIPPING_COST = 0;
 
     /**
-     * Calculate Haversine distance in kilometers between store and target lat/lng
+     * Menghitung jarak menggunakan rumus Haversine.
+     * Karena saat ini hanya menggunakan sistem Ambil di Toko, jarak selalu diatur menjadi 0.
      */
     public static function calculateHaversineDistance(float $lat1, float $lon1, float $lat2, float $lon2): float
     {
@@ -28,7 +30,8 @@ class ShippingService
     }
 
     /**
-     * Resolve latitude and longitude for a given Address instance or full address text
+     * Menentukan koordinat tujuan pengiriman.
+     * Karena sistem saat ini adalah Ambil di Toko, koordinat akan selalu diarahkan ke lokasi toko fisik.
      */
     public static function resolveCoordinates(?Address $address, string $fullAddressText = ''): ?array
     {
@@ -39,7 +42,12 @@ class ShippingService
     }
 
     /**
-     * Calculate Distance & Shipping Cost for Pickup Only System (Always Rp 0)
+     * Menghitung Informasi Pengiriman dan Jarak untuk Sistem Ambil di Toko (Click-and-Collect).
+     * 
+     * Sistem Ambil di Toko:
+     * - Pembeli memesan dan membayar melalui aplikasi (Click).
+     * - Tidak ada biaya pengiriman (Ongkos kirim selalu Rp 0).
+     * - Pembeli harus datang langsung ke alamat toko fisik untuk mengambil pesanan (Collect).
      */
     public static function calculateShippingInfo(?Address $address, float $subtotal, string $fullAddressText = ''): array
     {

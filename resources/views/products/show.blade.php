@@ -3,13 +3,13 @@
 @section('title', $product->name . ' - KlikKartini')
 
 @section('content')
-<div class="py-3 bg-light border-bottom">
+<div class="py-3 bg-white border-bottom">
     <div class="container">
         <nav aria-label="breadcrumb">
-            <ol class="breadcrumb mb-0 small">
-                <li class="breadcrumb-item"><a href="{{ route('home') }}" class="text-success text-decoration-none">Home</a></li>
-                <li class="breadcrumb-item"><a href="{{ route('products.index') }}" class="text-success text-decoration-none">Katalog Produk</a></li>
-                <li class="breadcrumb-item"><a href="{{ route('products.index', ['category' => $product->category->slug]) }}" class="text-success text-decoration-none">{{ $product->category->name }}</a></li>
+            <ol class="breadcrumb mb-0 small font-semibold">
+                <li class="breadcrumb-item"><a href="{{ route('home') }}" class="text-teal text-decoration-none">Home</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('products.index') }}" class="text-teal text-decoration-none">Katalog Produk</a></li>
+                <li class="breadcrumb-item"><a href="{{ route('products.index', ['category' => $product->category->slug]) }}" class="text-teal text-decoration-none">{{ $product->category->name }}</a></li>
                 <li class="breadcrumb-item active" aria-current="page">{{ $product->name }}</li>
             </ol>
         </nav>
@@ -18,12 +18,12 @@
 
 <div class="py-5">
     <div class="container">
-        <div class="card card-modern p-4 p-md-5">
+        <div class="card card-modern p-4 p-md-5 border-0 bg-white shadow-sm">
             <div class="row g-4 g-lg-5 align-items-center">
                 <!-- Product Image Gallery Section -->
                 <div class="col-lg-6">
-                    <div class="position-relative mb-3 bg-light rounded-4 overflow-hidden border">
-                        <img id="mainProductImage" src="{{ $product->primaryImage->image_path ?? 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80' }}" class="w-100 object-fit-cover rounded-4" style="max-height: 420px; object-fit: cover;" alt="{{ $product->name }}">
+                    <div class="position-relative mb-3 bg-light rounded-5 overflow-hidden border">
+                        <img id="mainProductImage" src="{{ $product->primaryImage->image_path ?? 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80' }}" class="w-100 object-fit-cover rounded-5" style="max-height: 420px; object-fit: cover;" alt="{{ $product->name }}">
                         
                         @if($product->discount_percent > 0)
                             <span class="position-absolute top-0 start-0 m-3 badge badge-promo fs-6 shadow">
@@ -55,16 +55,16 @@
 
                     <!-- Stock & Sales Status -->
                     <div class="d-flex align-items-center gap-3 mb-3 small">
-                        <span class="text-secondary"><i class="fas fa-boxes me-1 text-success"></i> Stok Tersedia: <strong>{{ $product->stock }} Pcs</strong></span>
+                        <span class="text-secondary"><i class="fas fa-boxes me-1 text-teal"></i> Stok Tersedia: <strong>{{ $product->stock }} Pcs</strong></span>
                         <span class="text-secondary">|</span>
                         <span class="text-secondary"><i class="fas fa-shield-alt me-1 text-primary"></i> Toko Kelontong Terverifikasi</span>
                     </div>
 
                     <!-- Price Section -->
                     <div class="mb-4 p-3 bg-light rounded-4 d-inline-block w-100 border">
-                        <span class="text-muted extra-small d-block text-uppercase fw-bold">Harga Produk</span>
+                        <span class="text-muted extra-small d-block text-uppercase font-bold">Harga Produk</span>
                         <div class="d-flex align-items-baseline gap-2">
-                            <h3 id="displayPrice" class="fw-extrabold text-success mb-0">
+                            <h3 id="displayPrice" class="fw-extrabold text-teal mb-0">
                                 {{ \App\Helpers\Helper::rp($product->effective_price) }}
                             </h3>
                             @if($product->discount_percent > 0)
@@ -75,7 +75,7 @@
 
                     <!-- EXPIRED Product Banner Guard -->
                     @if($product->is_expired)
-                        <div class="alert alert-danger rounded-4 p-3 mb-4 d-flex align-items-center gap-3">
+                        <div class="alert alert-danger rounded-4 p-3 mb-4 d-flex align-items-center gap-3 border-0">
                             <i class="fas fa-exclamation-triangle fs-3"></i>
                             <div>
                                 <strong class="d-block">Produk Sudah Kedaluwarsa</strong>
@@ -87,10 +87,10 @@
                     <!-- Additional Details -->
                     <div class="row g-3 mb-4 text-secondary small">
                         <div class="col-6">
-                            <i class="fas fa-weight-hanging me-2 text-success"></i> <strong>Berat Kemasan:</strong> {{ $product->weight_grams }} gram
+                            <i class="fas fa-weight-hanging me-2 text-teal"></i> <strong>Berat Kemasan:</strong> {{ $product->weight_grams }} gram
                         </div>
                         <div class="col-6">
-                            <i class="fas fa-store me-2 text-success"></i> <strong>Metode:</strong> Ambil di Toko (Click & Collect)
+                            <i class="fas fa-store me-2 text-teal"></i> <strong>Metode:</strong> Ambil di Toko (Click & Collect)
                         </div>
                         @if($product->expired_at)
                             <div class="col-12">
@@ -124,13 +124,12 @@
                             <!-- Product Packaging Selection (Pcs, Pax, Dus) -->
                             @if($product->packagings && $product->packagings->count() > 0)
                                 <div class="mb-4 p-3 bg-light rounded-4 border">
-                                    <label class="fw-bold text-dark small d-block mb-2"><i class="fas fa-boxes text-success me-1"></i> Pilih Opsi Kemasan Produk:</label>
-                                    <div class="d-flex flex-wrap gap-2" id="packagingContainer">
+                                    <label class="fw-bold text-dark small d-block mb-2"><i class="fas fa-boxes text-teal me-1"></i> Pilih Opsi Kemasan Produk:</label>
+                                    <div class="packaging-options-container d-flex flex-wrap gap-2" id="packagingContainer">
                                         @foreach($product->packagings as $pkg)
-                                            <label class="btn btn-outline-success btn-sm rounded-pill px-3 py-2 text-start cursor-pointer border-2 {{ $pkg->is_default ? 'active' : '' }}" onclick="selectPackaging(this, '{{ \App\Helpers\Helper::rp($pkg->price) }}')">
+                                            <label class="btn-packaging-option {{ $pkg->is_default ? 'active' : '' }}" onclick="selectPackagingOption('displayPrice', '{{ \App\Helpers\Helper::rp($pkg->price) }}', this)">
                                                 <input type="radio" name="product_packaging_id" value="{{ $pkg->id }}" class="d-none" {{ $pkg->is_default ? 'checked' : '' }}>
-                                                <span class="fw-bold d-block">{{ $pkg->name }}</span>
-                                                <span class="extra-small text-muted d-block">{{ \App\Helpers\Helper::rp($pkg->price) }}</span>
+                                                <span>{{ $pkg->name }} ({{ \App\Helpers\Helper::rp($pkg->price) }})</span>
                                             </label>
                                         @endforeach
                                     </div>
@@ -140,9 +139,9 @@
                             <div class="d-flex align-items-center gap-3 mb-4">
                                 <label class="fw-semibold text-dark small mb-0">Jumlah Beli:</label>
                                 <div class="input-group" style="width: 140px;">
-                                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="decrementQty()"><i class="fas fa-minus"></i></button>
-                                    <input type="number" id="qtyInput" name="quantity" class="form-control form-control-sm text-center fw-bold" value="1" min="1" max="{{ $product->stock }}">
-                                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="incrementQty({{ $product->stock }})"><i class="fas fa-plus"></i></button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill-start" onclick="decrementQty()"><i class="fas fa-minus"></i></button>
+                                    <input type="number" id="qtyInput" name="quantity" class="form-control form-control-sm text-center fw-bold border-secondary" value="1" min="1" max="{{ $product->stock }}">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill-end" onclick="incrementQty({{ $product->stock }})"><i class="fas fa-plus"></i></button>
                                 </div>
                             </div>
 
@@ -173,23 +172,23 @@
         <!-- Related Products Section -->
         @if($relatedProducts->count() > 0)
             <div class="mt-5 pt-5 border-top">
-                <h4 class="fw-bold text-dark mb-4">Produk Serupa yang Mungkin Anda Sukai</h4>
+                <h4 class="fw-extrabold text-dark mb-4">Produk Serupa yang Mungkin Anda Sukai</h4>
                 <div class="row g-4">
                     @foreach($relatedProducts as $rel)
                         <div class="col-md-3 col-6">
-                            <div class="card card-modern h-100 p-2 position-relative">
+                            <div class="card card-modern h-100 p-3 position-relative border-0 bg-white">
                                 <a href="{{ route('products.show', $rel->slug) }}" class="text-decoration-none">
                                     <div class="ratio ratio-4x3 rounded-4 overflow-hidden mb-3 bg-light">
                                         <img src="{{ $rel->primaryImage->image_path ?? 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=800&q=80' }}" class="object-fit-cover w-100 h-100" alt="{{ $rel->name }}">
                                     </div>
                                 </a>
-                                <div class="card-body p-2 d-flex flex-column">
+                                <div class="card-body p-0 d-flex flex-column">
                                     <h6 class="fw-bold text-dark mb-2 text-truncate">
                                         <a href="{{ route('products.show', $rel->slug) }}" class="text-dark text-decoration-none">{{ $rel->name }}</a>
                                     </h6>
                                     <div class="mt-auto d-flex justify-content-between align-items-center">
-                                        <span class="fw-extrabold text-success small">{{ \App\Helpers\Helper::rp($rel->effective_price) }}</span>
-                                        <a href="{{ route('products.show', $rel->slug) }}" class="btn btn-sm btn-outline-success rounded-circle">
+                                        <span class="fw-extrabold text-teal small">{{ \App\Helpers\Helper::rp($rel->effective_price) }}</span>
+                                        <a href="{{ route('products.show', $rel->slug) }}" class="btn btn-sm btn-outline-teal rounded-circle">
                                             <i class="fas fa-arrow-right"></i>
                                         </a>
                                     </div>

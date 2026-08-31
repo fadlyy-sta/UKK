@@ -12,8 +12,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
 
+/**
+ * Controller ini mengatur riwayat pesanan dan detail pesanan milik pelanggan.
+ * Termasuk fitur konfirmasi penerimaan barang dan fungsi upload bukti pembayaran (jika transfer manual).
+ */
 class OrderController extends Controller
 {
+    /**
+     * Menampilkan halaman daftar riwayat pesanan milik pengguna yang sedang login.
+     */
     public function index()
     {
         $orders = Order::where('user_id', Auth::id())
@@ -31,6 +38,11 @@ class OrderController extends Controller
         return view('orders.index', compact('orders'));
     }
 
+    /**
+     * Menampilkan halaman detail dari satu pesanan spesifik.
+     * Jika pembayaran menggunakan Midtrans dan statusnya belum dibayar, 
+     * sistem akan otomatis membuat 'Snap Token' agar tombol bayar bisa ditekan.
+     */
     public function show(Order $order)
     {
         if ($order->user_id !== Auth::id()) {
@@ -127,8 +139,8 @@ class OrderController extends Controller
     }
 
     /**
-     * User confirmation that order has been received.
-     * FITUR 1: Allowed ONLY after Admin marks order as "Sudah Tiba".
+     * Fungsi bagi pengguna untuk mengkonfirmasi bahwa barang pesanan sudah mereka terima.
+     * Keamanan (FITUR 1): Hanya bisa diklik JIKA status pesanan dari toko/admin sudah diubah menjadi "Sudah Tiba".
      */
     public function confirmReceived(Order $order)
     {

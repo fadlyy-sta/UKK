@@ -13,24 +13,18 @@
         </div>
 
         <form action="{{ route('admin.reports.index') }}" method="GET" class="d-flex flex-wrap align-items-center gap-2" id="reportFilterForm">
-            <!-- Quick Preset Filter Buttons -->
+            <!-- Quick Period Filter Buttons -->
             <div class="btn-group btn-group-sm" role="group">
                 <a href="{{ route('admin.reports.index', ['period' => 'daily']) }}" class="btn {{ $period === 'daily' ? 'btn-success' : 'btn-outline-secondary' }}">Hari Ini</a>
                 <a href="{{ route('admin.reports.index', ['period' => 'weekly']) }}" class="btn {{ $period === 'weekly' ? 'btn-success' : 'btn-outline-secondary' }}">Minggu Ini</a>
                 <a href="{{ route('admin.reports.index', ['period' => 'monthly']) }}" class="btn {{ $period === 'monthly' ? 'btn-success' : 'btn-outline-secondary' }}">Bulan Ini</a>
                 <a href="{{ route('admin.reports.index', ['period' => 'yearly']) }}" class="btn {{ $period === 'yearly' ? 'btn-success' : 'btn-outline-secondary' }}">Tahun Ini</a>
+                <a href="{{ route('admin.reports.index', ['period' => 'custom']) }}" class="btn {{ $period === 'custom' ? 'btn-success' : 'btn-outline-secondary' }}">Custom Tanggal</a>
             </div>
 
-            <!-- Custom Date Toggle Select -->
-            <select name="period" class="form-select form-select-sm bg-light ms-md-2" style="width: auto;" onchange="handlePeriodChange(this.value)">
-                <option value="daily" {{ $period === 'daily' ? 'selected' : '' }}>Hari Ini</option>
-                <option value="weekly" {{ $period === 'weekly' ? 'selected' : '' }}>Minggu Ini</option>
-                <option value="monthly" {{ $period === 'monthly' ? 'selected' : '' }}>Bulan Ini</option>
-                <option value="yearly" {{ $period === 'yearly' ? 'selected' : '' }}>Tahun Ini</option>
-                <option value="custom" {{ $period === 'custom' ? 'selected' : '' }}>Custom Tanggal</option>
-            </select>
+            <input type="hidden" name="period" value="{{ $period }}">
 
-            <div id="customDateInputs" class="{{ $period === 'custom' ? 'd-flex' : 'd-none' }} align-items-center gap-2">
+            <div id="customDateInputs" class="{{ $period === 'custom' ? 'd-flex' : 'd-none' }} align-items-center gap-2 ms-md-2">
                 <input type="date" name="start_date" class="form-control form-control-sm bg-light" value="{{ request('start_date', $startDate->format('Y-m-d')) }}">
                 <span class="small text-muted">s/d</span>
                 <input type="date" name="end_date" class="form-control form-control-sm bg-light" value="{{ request('end_date', $endDate->format('Y-m-d')) }}">

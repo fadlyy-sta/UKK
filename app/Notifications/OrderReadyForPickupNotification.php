@@ -17,11 +17,21 @@ class OrderReadyForPickupNotification extends Notification
         $this->order = $order;
     }
 
+    /**
+     * Menentukan cara notifikasi dikirimkan (saluran/channel).
+     * Di sini kita menggunakan 'database', yang berarti notifikasi akan disimpan ke dalam tabel 'notifications'.
+     * Saat pembeli membuka aplikasi, mereka akan melihat ikon lonceng yang menampilkan notifikasi ini.
+     */
     public function via(object $notifiable): array
     {
         return ['database'];
     }
 
+    /**
+     * Menyusun format data yang akan disimpan ke dalam database.
+     * Data ini berisi judul, pesan, dan tautan (URL) yang mengarahkan pembeli langsung ke halaman detail pesanan
+     * saat mereka mengklik notifikasi tersebut.
+     */
     public function toArray(object $notifiable): array
     {
         return [

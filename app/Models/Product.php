@@ -7,10 +7,18 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Carbon\Carbon;
 
+/**
+ * Model Product merepresentasikan tabel 'products' di database.
+ * Menyimpan data produk, harga, stok, serta masa kedaluwarsa.
+ */
 class Product extends Model
 {
     use HasFactory, SoftDeletes;
 
+    /**
+     * Kolom yang dapat diisi secara massal.
+     * Mencakup kategori, nama produk, harga, status, hingga tanggal kedaluwarsa.
+     */
     protected $fillable = [
         'category_id',
         'name',
@@ -27,6 +35,9 @@ class Product extends Model
         'expired_at',
     ];
 
+    /**
+     * Mendefinisikan tipe data untuk kolom tertentu.
+     */
     protected $casts = [
         'price' => 'decimal:2',
         'discount_price' => 'decimal:2',
@@ -35,6 +46,10 @@ class Product extends Model
         'expired_at' => 'date',
     ];
 
+    /**
+     * Accessor untuk mendapatkan harga efektif.
+     * Jika ada diskon, gunakan harga diskon, jika tidak gunakan harga asli.
+     */
     public function getEffectivePriceAttribute()
     {
         if ($this->discount_percent > 0 && $this->discount_price > 0) {
@@ -44,7 +59,7 @@ class Product extends Model
     }
 
     /**
-     * Check if product is expired relative to current date
+     * Mengecek apakah produk sudah kedaluwarsa dibandingkan hari ini.
      */
     public function getIsExpiredAttribute(): bool
     {
@@ -55,7 +70,8 @@ class Product extends Model
     }
 
     /**
-     * Check if product can be purchased by user
+     * Mengecek apakah produk masih bisa dibeli oleh pengguna.
+     * Harus aktif, stok tersedia, dan tidak kedaluwarsa.
      */
     public function getIsPurchasableAttribute(): bool
     {
@@ -66,8 +82,8 @@ class Product extends Model
     }
 
     /**
-     * Expiry calculation helper: returns days left until expired_at
-     * Negative value means already expired
+     * Menghitung sisa hari sebelum produk kedaluwarsa.
+     * Nilai negatif berarti sudah lewat masa kedaluwarsanya.
      */
     public function getDaysUntilExpiredAttribute()
     {
@@ -79,7 +95,7 @@ class Product extends Model
     }
 
     /**
-     * Expiry badge HTML generator for UI
+     * Menghasilkan elemen HTML badge (label) kedaluwarsa untuk ditampilkan di UI.
      */
     public function getExpiryBadgeAttribute(): string
     {
@@ -104,7 +120,7 @@ class Product extends Model
     }
 
     /**
-     * Matrix Category calculation based on stock and sales
+     * Menentukan kategori penjualan berdasarkan stok dan jumlah terjual (matrix analysis).
      */
     public function getSalesMatrixCategoryAttribute($qtySold = 0): string
     {
@@ -121,7 +137,7 @@ class Product extends Model
     }
 
     /**
-     * Matrix Badge HTML generator
+     * Menghasilkan elemen HTML badge untuk status penjualan (matrix).
      */
     public function getSalesMatrixBadgeAttribute($qtySold = 0): string
     {
@@ -138,36 +154,64 @@ class Product extends Model
         }
     }
 
+    /**
+     * Relasi BelongsTo ke model Category.
+     * Setiap produk tergabung dalam satu kategori.
+     */
     public function category()
     {
         return $this->belongsTo(Category::class);
     }
 
+    /**
+     * Relasi HasMany ke model ProductImage.
+     * Sebuah produk bisa memiliki banyak gambar.
+     */
     public function images()
     {
         return $this->hasMany(ProductImage::class);
     }
 
+    /**
+     * Relasi HasOne ke model ProductImage.
+     * Mengambil gambar utama (is_primary = true) dari produk.
+     */
     public function primaryImage()
     {
         return $this->hasOne(ProductImage::class)->where('is_primary', true);
     }
 
+    /**
+     * Relasi HasMany ke model ProductPackaging.
+     * Sebuah produk bisa memiliki berbagai macam kemasan/ukuran.
+     */
     public function packagings()
     {
         return $this->hasMany(ProductPackaging::class);
     }
 
+    /**
+     * Relasi HasMany ke model CartItem.
+     * Sebuah produk bisa ada di banyak keranjang belanja.
+     */
     public function cartItems()
     {
         return $this->hasMany(CartItem::class);
     }
 
+    /**
+     * Relasi HasMany ke model OrderItem.
+     * Sebuah produk bisa terdapat di banyak pesanan.
+     */
     public function orderItems()
     {
         return $this->hasMany(OrderItem::class);
     }
 
+    /**
+     * Relasi HasMany ke model Wishlist.
+     * Sebuah produk bisa disukai (wishlist) oleh banyak pengguna.
+     */
     public function wishlists()
     {
         return $this->hasMany(Wishlist::class);

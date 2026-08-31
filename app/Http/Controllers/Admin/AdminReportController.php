@@ -12,14 +12,23 @@ use Carbon\Carbon;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 
+/**
+ * Controller untuk menangani pembuatan dan ekspor laporan penjualan.
+ * Menampilkan ringkasan pendapatan, produk terlaris, dan produk kurang laku.
+ */
 class AdminReportController extends Controller
 {
+    /**
+     * Mengambil dan menentukan tanggal awal (startDate) dan tanggal akhir (endDate)
+     * berdasarkan periode yang dipilih oleh admin.
+     */
     private function getPeriodDates(Request $request): array
     {
         $period = $request->get('period', 'monthly');
         $tz = config('app.timezone', 'Asia/Jakarta');
         $now = Carbon::now($tz);
 
+        // Menentukan rentang tanggal sesuai pilihan periode (harian, mingguan, bulanan, tahunan, atau kustom)
         switch ($period) {
             case 'daily':
             case 'today':
@@ -63,24 +72,30 @@ class AdminReportController extends Controller
         return [$period, $startDate, $endDate];
     }
 
+    /**
+     * Menampilkan halaman utama laporan penjualan.
+     * Mengumpulkan data pesanan, ringkasan transaksi, produk terlaris/kurang laku, dan data grafik.
+     */
     public function index(Request $request)
     {
+        // 1. Dapatkan periode tanggal dari fungsi helper
         [$period, $startDate, $endDate] = $this->getPeriodDates($request);
 
+        // 2. Ambil data pesanan yang valid (tidak dibatalkan) dalam rentang tanggal tersebut
         $query = Order::whereBetween('created_at', [$startDate, $endDate])
             ->where('status', '!=', 'Dibatalkan')
             ->with(['user', 'orderItems.product']);
 
         $orders = $query->latest()->get();
 
-        // Summary Metrics
+        // 3. Hitung Metrik Ringkasan: Total Transaksi, Pendapatan, dan Produk Terjual
         $totalTransactions = $orders->count();
         $totalRevenue      = $orders->sum('grand_total');
         
         $orderIds       = $orders->pluck('id');
         $totalItemsSold = OrderItem::whereIn('order_id', $orderIds)->sum('quantity');
 
-        // Top Selling Products in period
+        // 4. Cari 5 Produk Terlaris berdasarkan kuantitas yang terjual
         $topSellingProducts = OrderItem::whereIn('order_id', $orderIds)
             ->selectRaw('product_name, SUM(quantity) as total_qty, SUM(subtotal) as total_sales')
             ->groupBy('product_name')
@@ -88,7 +103,7 @@ class AdminReportController extends Controller
             ->take(5)
             ->get();
 
-        // Slow Selling Products in period
+        // 5. Cari Produk Kurang Laku (penjualan terendah) di periode ini
         $salesByProduct = OrderItem::whereIn('order_id', $orderIds)
             ->selectRaw('product_id, SUM(quantity) as total_qty, SUM(subtotal) as total_sales')
             ->groupBy('product_id')
@@ -102,12 +117,13 @@ class AdminReportController extends Controller
             return $p;
         })->sortBy('sold_qty')->values()->take(5);
 
-        // Chart Data Generation for the Period
+        // 6. Siapkan Data untuk Grafik (Chart)
         $chartLabels = [];
         $chartValues = [];
 
         $daysDiff = $startDate->diffInDays($endDate);
 
+        // Jika rentang <= 31 hari, tampilkan per hari. Jika lebih, tampilkan per bulan.
         if ($daysDiff <= 31) {
             for ($d = $startDate->copy(); $d->lte($endDate); $d->addDay()) {
                 $dateStr = $d->format('Y-m-d');
@@ -143,23 +159,29 @@ class AdminReportController extends Controller
         ));
     }
 
+    /**
+     * Mengekspor laporan penjualan ke dalam format PDF menggunakan library DomPDF.
+     */
     public function exportPdf(Request $request)
     {
+        // Dapatkan periode tanggal
         [$period, $startDate, $endDate] = $this->getPeriodDates($request);
 
+        // Ambil data pesanan yang valid
         $orders = Order::whereBetween('created_at', [$startDate, $endDate])
             ->where('status', '!=', 'Dibatalkan')
             ->with(['user', 'orderItems'])
             ->latest()
             ->get();
 
+        // Hitung Ringkasan
         $totalTransactions = $orders->count();
         $totalRevenue      = $orders->sum('grand_total');
         
         $orderIds       = $orders->pluck('id');
         $totalItemsSold = OrderItem::whereIn('order_id', $orderIds)->sum('quantity');
 
-        // Top Selling Products in period for PDF
+        // Data Produk Terlaris untuk PDF
         $topSellingProducts = OrderItem::whereIn('order_id', $orderIds)
             ->selectRaw('product_name, SUM(quantity) as total_qty, SUM(subtotal) as total_sales')
             ->groupBy('product_name')
@@ -167,7 +189,7 @@ class AdminReportController extends Controller
             ->take(5)
             ->get();
 
-        // Slow Selling Products in period for PDF
+        // Data Produk Kurang Laku untuk PDF
         $salesByProduct = OrderItem::whereIn('order_id', $orderIds)
             ->selectRaw('product_id, SUM(quantity) as total_qty, SUM(subtotal) as total_sales')
             ->groupBy('product_id')
@@ -181,12 +203,14 @@ class AdminReportController extends Controller
             return $p;
         })->sortBy('sold_qty')->values()->take(5);
 
+        // Konfigurasi DomPDF
         $options = new Options();
         $options->set('isHtml5ParserEnabled', true);
-        $options->set('isRemoteEnabled', true);
+        $options->set('isRemoteEnabled', true); // Memungkinkan load gambar dari URL
 
         $dompdf = new Dompdf($options);
         
+        // Render tampilan blade HTML untuk dikonversi menjadi PDF
         $html = view('admin.reports.pdf', compact(
             'orders',
             'period',
@@ -200,9 +224,10 @@ class AdminReportController extends Controller
         ))->render();
 
         $dompdf->loadHtml($html);
-        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->setPaper('A4', 'portrait'); // Menggunakan ukuran kertas A4 secara vertikal
         $dompdf->render();
 
+        // Tampilkan file PDF ke browser (tidak langsung download paksa)
         $filename = 'Laporan_Penjualan_KlikKartini_' . ucfirst($period) . '_' . date('Ymd_His') . '.pdf';
         return $dompdf->stream($filename, ['Attachment' => false]);
     }

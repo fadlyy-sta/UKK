@@ -135,6 +135,114 @@
             font-size: 1.5rem;
         }
 
+        /* Admin Pagination Styling (KlikKartini Teal Theme) */
+        .pagination {
+            display: flex;
+            padding-left: 0;
+            list-style: none;
+            gap: 6px;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 0;
+            flex-wrap: wrap;
+        }
+
+        .pagination .page-item .page-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 38px;
+            min-width: 38px;
+            padding: 0 14px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #0F172A;
+            background-color: #FFFFFF;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 10px !important;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            text-decoration: none;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+        }
+
+        .pagination .page-item .page-link:hover {
+            color: #0D9488;
+            border-color: #0D9488;
+            background-color: #CCFBF1;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(13, 148, 136, 0.15);
+        }
+
+        .pagination .page-item.active .page-link {
+            color: #FFFFFF !important;
+            background-color: #0D9488 !important;
+            border-color: #0D9488 !important;
+            font-weight: 700;
+            box-shadow: 0 4px 12px rgba(13, 148, 136, 0.3) !important;
+        }
+
+        .pagination .page-item.disabled .page-link {
+            color: #94A3B8 !important;
+            background-color: #F8FAFC !important;
+            border-color: #E2E8F0 !important;
+            cursor: not-allowed;
+            opacity: 0.7;
+            box-shadow: none;
+        }
+
+        /* STRICT SVG BOUNDARIES FOR PAGINATION (Prevents Huge Arrow SVGs) */
+        .pagination svg,
+        nav[role="navigation"] svg,
+        div[role="navigation"] svg {
+            width: 16px !important;
+            height: 16px !important;
+            max-width: 16px !important;
+            max-height: 16px !important;
+            min-width: 16px !important;
+            min-height: 16px !important;
+            vertical-align: middle;
+            display: inline-block;
+            fill: currentColor;
+            flex-shrink: 0;
+        }
+
+        nav[role="navigation"] {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            width: 100%;
+        }
+
+        nav[role="navigation"] .flex {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        nav[role="navigation"] a,
+        nav[role="navigation"] span {
+            border-radius: 8px !important;
+        }
+
+        /* Custom Modal Animation & High Z-Index Backdrop (Viewport Centered) */
+        .modal {
+            z-index: 1060 !important;
+        }
+        .modal-backdrop {
+            z-index: 1055 !important;
+            backdrop-filter: blur(6px) !important;
+            background-color: rgba(15, 23, 42, 0.65) !important;
+        }
+        .modal.fade .modal-dialog {
+            transform: scale(0.95) translateY(10px);
+            transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease-out;
+        }
+        .modal.show .modal-dialog {
+            transform: scale(1) translateY(0);
+        }
+
         @media (max-width: 991.98px) {
             #sidebar {
                 margin-left: calc(-1 * var(--sidebar-width));

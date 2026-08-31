@@ -12,8 +12,15 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Controller ini menangani proses checkout (penyelesaian pembelian).
+ * Berfungsi untuk merangkum keranjang belanja, menghitung total, dan membuat data pesanan (Order).
+ */
 class CheckoutController extends Controller
 {
+    /**
+     * Mengambil data keranjang belanja aktif pengguna untuk diproses saat checkout.
+     */
     private function getCartForCheckout()
     {
         $sessionId = session()->getId();
@@ -100,6 +107,16 @@ class CheckoutController extends Controller
         ));
     }
 
+    /**
+     * Memproses pembuatan pesanan ke dalam database (Order Creation).
+     * 
+     * Alur:
+     * 1. Validasi input pengguna (seperti nama & nomor HP penerima).
+     * 2. Pengecekan ulang ketersediaan stok dan memastikan produk tidak kedaluwarsa.
+     * 3. Menyimpan data pesanan (Order) dan daftar barangnya (OrderItem).
+     * 4. Mengurangi stok produk di database secara otomatis.
+     * 5. Mengosongkan keranjang belanja yang sudah berhasil di-checkout.
+     */
     public function process(Request $request)
     {
         $request->validate([

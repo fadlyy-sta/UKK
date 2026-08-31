@@ -27,7 +27,7 @@
         <div class="row g-3 mb-3">
             <div class="col-md-8">
                 <label class="form-label fw-semibold small text-dark">Nama Produk</label>
-                <input type="text" name="name" class="form-control bg-light" placeholder="Contoh: Beras Premium Pandan Wangi 5kg" value="{{ old('name') }}" required>
+                <input type="text" name="name" class="form-control bg-light" placeholder="Contoh: Indomie Goreng Spesial" value="{{ old('name') }}" required>
             </div>
             <div class="col-md-4">
                 <label class="form-label fw-semibold small text-dark">Kategori</label>
@@ -42,23 +42,23 @@
 
         <div class="row g-3 mb-3">
             <div class="col-md-4">
-                <label class="form-label fw-semibold small text-dark">Harga Normal (Rp)</label>
-                <input type="number" name="price" class="form-control bg-light" placeholder="85000" value="{{ old('price') }}" required>
+                <label class="form-label fw-semibold small text-dark">Harga Dasar / Normal (Rp)</label>
+                <input type="number" name="price" class="form-control bg-light" placeholder="3100" value="{{ old('price') }}" required>
             </div>
             <div class="col-md-4">
                 <label class="form-label fw-semibold small text-dark">Diskon (%)</label>
                 <input type="number" name="discount_percent" class="form-control bg-light" placeholder="0 - 100" value="{{ old('discount_percent', 0) }}" min="0" max="100">
             </div>
             <div class="col-md-4">
-                <label class="form-label fw-semibold small text-dark">Jumlah Stok (Pcs)</label>
-                <input type="number" name="stock" class="form-control bg-light" placeholder="50" value="{{ old('stock', 10) }}" required>
+                <label class="form-label fw-semibold small text-dark">Jumlah Stok (Pcs / Unit Terkecil)</label>
+                <input type="number" name="stock" class="form-control bg-light" placeholder="100" value="{{ old('stock', 50) }}" required>
             </div>
         </div>
 
-        <div class="row g-3 mb-3">
+        <div class="row g-3 mb-4">
             <div class="col-md-4">
-                <label class="form-label fw-semibold small text-dark">Berat Kemasan (Gram)</label>
-                <input type="number" name="weight_grams" class="form-control bg-light" placeholder="1000" value="{{ old('weight_grams', 1000) }}" required>
+                <label class="form-label fw-semibold small text-dark">Berat Kemasan Default (Gram)</label>
+                <input type="number" name="weight_grams" class="form-control bg-light" placeholder="100" value="{{ old('weight_grams', 100) }}" required>
             </div>
             <div class="col-md-4">
                 <label class="form-label fw-semibold small text-dark"><i class="fas fa-calendar-times text-danger me-1"></i> Tanggal Kedaluwarsa (Expired)</label>
@@ -70,6 +70,40 @@
                     <option value="active" selected>Aktif (Tampil di Toko)</option>
                     <option value="inactive">Nonaktif (Sembunyikan)</option>
                 </select>
+            </div>
+        </div>
+
+        <!-- 📦 DYNAMIC PACKAGING VARIANTS SECTION -->
+        <div class="card p-3 bg-light rounded-4 border mb-4">
+            <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+                <div>
+                    <h6 class="fw-bold text-dark mb-0"><i class="fas fa-boxes text-success me-2"></i> 📦 Opsi Kemasan & Satuan Produk</h6>
+                    <small class="text-muted extra-small">Tambahkan berbagai varian kemasan seperti 1 Pcs, 1 Pax, 1 Dus, 1 Botol, 1 Kg, dll.</small>
+                </div>
+                <button type="button" class="btn btn-success btn-sm rounded-pill font-semibold" onclick="addPackagingRow()">
+                    <i class="fas fa-plus me-1"></i> + Tambah Opsi Kemasan
+                </button>
+            </div>
+
+            <div id="packagingContainer" class="d-flex flex-column gap-2">
+                <!-- Initial default 1 Pcs row -->
+                <div class="row g-2 align-items-center packaging-row p-2 bg-white rounded-3 border">
+                    <div class="col-md-4">
+                        <label class="extra-small text-muted fw-bold mb-1">Nama Kemasan / Satuan</label>
+                        <input type="text" name="packagings[0][name]" class="form-control form-control-sm" placeholder="Contoh: 1 Pcs" value="1 Pcs" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="extra-small text-muted fw-bold mb-1">Harga Kemasan (Rp)</label>
+                        <input type="number" name="packagings[0][price]" class="form-control form-control-sm" placeholder="3100" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="extra-small text-muted fw-bold mb-1">Jumlah Isi (Pcs)</label>
+                        <input type="number" name="packagings[0][multiplier_qty]" class="form-control form-control-sm" placeholder="1" value="1" min="1">
+                    </div>
+                    <div class="col-md-1 text-center pt-3">
+                        <button type="button" class="btn btn-link text-danger p-0" onclick="removePackagingRow(this)"><i class="fas fa-trash-alt"></i></button>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -103,4 +137,44 @@
         </button>
     </form>
 </div>
+@endsection
+
+@section('scripts')
+<script>
+    let packagingIndex = 1;
+
+    function addPackagingRow(name = '', price = '', multiplier = 1) {
+        const container = document.getElementById('packagingContainer');
+        const row = document.createElement('div');
+        row.className = 'row g-2 align-items-center packaging-row p-2 bg-white rounded-3 border';
+        row.innerHTML = `
+            <div class="col-md-4">
+                <label class="extra-small text-muted fw-bold mb-1">Nama Kemasan / Satuan</label>
+                <input type="text" name="packagings[${packagingIndex}][name]" class="form-control form-control-sm" placeholder="Contoh: 1 Pax / 1 Dus / 500 Gram" value="${name}" required>
+            </div>
+            <div class="col-md-4">
+                <label class="extra-small text-muted fw-bold mb-1">Harga Kemasan (Rp)</label>
+                <input type="number" name="packagings[${packagingIndex}][price]" class="form-control form-control-sm" placeholder="Harga Kemasan" value="${price}" required>
+            </div>
+            <div class="col-md-3">
+                <label class="extra-small text-muted fw-bold mb-1">Jumlah Isi (Pcs)</label>
+                <input type="number" name="packagings[${packagingIndex}][multiplier_qty]" class="form-control form-control-sm" placeholder="1" value="${multiplier}" min="1">
+            </div>
+            <div class="col-md-1 text-center pt-3">
+                <button type="button" class="btn btn-link text-danger p-0" onclick="removePackagingRow(this)"><i class="fas fa-trash-alt"></i></button>
+            </div>
+        `;
+        container.appendChild(row);
+        packagingIndex++;
+    }
+
+    function removePackagingRow(btn) {
+        const rows = document.querySelectorAll('.packaging-row');
+        if (rows.length > 1) {
+            btn.closest('.packaging-row').remove();
+        } else {
+            alert('Minimal harus ada 1 opsi kemasan produk!');
+        }
+    }
+</script>
 @endsection

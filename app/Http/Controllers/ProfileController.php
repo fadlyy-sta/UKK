@@ -9,8 +9,15 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 
+/**
+ * Controller ini mengatur manajemen profil pengguna.
+ * Termasuk mengubah data diri, foto profil, password, serta alamat pengiriman.
+ */
 class ProfileController extends Controller
 {
+    /**
+     * Menampilkan halaman profil utama dan daftar alamat milik pengguna.
+     */
     public function index()
     {
         $user = Auth::user();

@@ -86,8 +86,8 @@
     </div>
 
     <!-- Pagination -->
-    <div class="mt-3">
-        {{ $orders->links() }}
+    <div class="mt-3 d-flex justify-content-center">
+        {{ $orders->links('pagination::bootstrap-5') }}
     </div>
 </div>
 @endsection

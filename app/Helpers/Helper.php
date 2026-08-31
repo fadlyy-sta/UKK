@@ -8,7 +8,8 @@ use App\Models\Order;
 class Helper
 {
     /**
-     * Format currency to Indonesian Rupiah
+     * Memformat angka menjadi format mata uang Rupiah (Rp).
+     * Contoh: 50000 menjadi Rp 50.000
      */
     public static function rp($amount): string
     {
@@ -16,7 +17,9 @@ class Helper
     }
 
     /**
-     * Format date to Indonesian Format
+     * Memformat tanggal menjadi format Bahasa Indonesia.
+     * Contoh: "2026-08-21" menjadi "Jum 21 Agustus 2026".
+     * Parameter $withTime digunakan jika ingin menampilkan jam.
      */
     public static function tgl_indo($date, bool $withTime = false): string
     {
@@ -29,7 +32,9 @@ class Helper
     }
 
     /**
-     * Generate Order Status Badge HTML
+     * Membuat tampilan label HTML (Badge) untuk Status Pesanan.
+     * Fungsi ini memberikan warna dan ikon berbeda pada setiap status
+     * agar mudah dibaca oleh pengguna di halaman antarmuka.
      */
     public static function orderStatusBadge(string $status): string
     {
@@ -49,7 +54,8 @@ class Helper
     }
 
     /**
-     * Generate Order Status Description for Clear User Readability
+     * Menghasilkan teks penjelasan yang mudah dipahami (User-Friendly) untuk setiap status pesanan.
+     * Penjelasan ini biasanya ditampilkan di halaman rincian pesanan pembeli agar mereka tahu apa yang sedang terjadi.
      */
     public static function orderStatusDescription(string $status): string
     {
@@ -69,8 +75,9 @@ class Helper
     }
 
     /**
-     * Generate Unique Invoice Number for Orders
-     * Format: INV/KK/YYYYMMDD/XXXXX
+     * Membuat nomor tagihan (Invoice) secara otomatis dan unik untuk setiap pesanan.
+     * Format yang digunakan adalah: INV/KK/TAHUN BULAN TANGGAL/5_KODE_ACAK
+     * Contoh: INV/KK/20260831/A1B2C
      */
     public static function generateInvoiceNumber(): string
     {

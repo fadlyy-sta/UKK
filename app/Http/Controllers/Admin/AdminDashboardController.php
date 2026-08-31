@@ -12,59 +12,75 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
+/**
+ * Controller utama untuk halaman Dashboard Admin.
+ * Menampilkan berbagai statistik, grafik penjualan, dan peringatan kedaluwarsa produk.
+ */
 class AdminDashboardController extends Controller
 {
+    /**
+     * Menampilkan halaman dashboard utama.
+     * Mengambil dan menghitung data penjualan, produk, pelanggan, dan status pesanan.
+     */
     public function index(Request $request)
     {
-        $today = Carbon::today();
+        $today = Carbon::today(); // Mengambil tanggal hari ini
 
-        // 1. Overview Stat Cards
-        $totalProducts = Product::count();
-        $totalCustomers = User::where('role', 'user')->count();
-        $totalOrders = Order::count();
+        // 1. Kartu Statistik Utama (Overview Stat Cards)
+        // Menghitung total data dari berbagai tabel
+        $totalProducts = Product::count(); // Total seluruh produk
+        $totalCustomers = User::where('role', 'user')->count(); // Total pelanggan terdaftar
+        $totalOrders = Order::count(); // Total seluruh pesanan
         
-        $todayOrders = Order::whereDate('created_at', $today)->count();
+        $todayOrders = Order::whereDate('created_at', $today)->count(); // Pesanan hari ini
         
+        // Menghitung pendapatan hari ini (mengabaikan pesanan yang dibatalkan)
         $todayRevenue = Order::whereDate('created_at', $today)
             ->where('status', '!=', 'Dibatalkan')
             ->sum('grand_total');
 
+        // Menghitung pendapatan bulan ini
         $monthlyRevenue = Order::whereMonth('created_at', Carbon::now()->month)
             ->whereYear('created_at', Carbon::now()->year)
             ->where('status', '!=', 'Dibatalkan')
             ->sum('grand_total');
 
+        // Menghitung pendapatan tahun ini
         $yearlyRevenue = Order::whereYear('created_at', Carbon::now()->year)
             ->where('status', '!=', 'Dibatalkan')
             ->sum('grand_total');
 
-        // 2. Expiry Stat Cards & Monitoring
+        // 2. Statistik Kedaluwarsa Produk & Monitoring (Expiry Stat Cards)
         $allProducts = Product::all();
 
+        // Hitung produk yang sudah melewati tanggal kedaluwarsa
         $totalExpired = $allProducts->filter(function ($p) use ($today) {
             return $p->expired_at && $p->expired_at->lt($today);
         })->count();
 
+        // Hitung produk yang akan kedaluwarsa dalam 0-7 hari
         $totalSegeraExpired = $allProducts->filter(function ($p) use ($today) {
             if (!$p->expired_at) return false;
             $days = (int) $today->diffInDays($p->expired_at, false);
             return $days >= 0 && $days <= 7;
         })->count();
 
+        // Hitung produk yang akan kedaluwarsa dalam 8-30 hari
         $totalAkanExpired = $allProducts->filter(function ($p) use ($today) {
             if (!$p->expired_at) return false;
             $days = (int) $today->diffInDays($p->expired_at, false);
             return $days > 7 && $days <= 30;
         })->count();
 
+        // Hitung produk yang masa kedaluwarsanya masih di atas 30 hari (Aman)
         $totalAmanExpired = $allProducts->filter(function ($p) use ($today) {
             if (!$p->expired_at) return true;
             $days = (int) $today->diffInDays($p->expired_at, false);
             return $days > 30;
         })->count();
 
-        // Table Widget: "Produk yang Perlu Perhatian (Expiry Alert)"
-        // Products that are already EXPIRED or expiring in <= 30 days, sorted by expired_at asc
+        // Widget Tabel: "Produk yang Perlu Perhatian (Expiry Alert)"
+        // Menampilkan 6 produk yang sudah kedaluwarsa atau akan kedaluwarsa dalam <= 30 hari
         $expiryAlertProducts = Product::with(['category', 'primaryImage'])
             ->whereNotNull('expired_at')
             ->where('expired_at', '<=', $today->copy()->addDays(30))
@@ -72,10 +88,11 @@ class AdminDashboardController extends Controller
             ->take(6)
             ->get();
 
-        // Low stock alert (stock <= 10)
+        // Peringatan Stok Menipis (stok <= 10)
         $lowStockProducts = Product::where('stock', '<=', 10)->with('category')->get();
 
-        // 3. Top Selling Products (Calculated strictly from order_items & orders != Dibatalkan)
+        // 3. Produk Terlaris (Top Selling Products)
+        // Dihitung berdasarkan item yang dipesan dari pesanan yang tidak dibatalkan
         $topSellingItems = OrderItem::whereHas('order', function ($q) {
                 $q->where('status', '!=', 'Dibatalkan');
             })
@@ -85,7 +102,7 @@ class AdminDashboardController extends Controller
             ->take(5)
             ->get();
 
-        // Attach product model instances for images & category
+        // Menambahkan gambar dan kategori ke data produk terlaris
         $topProductsFormatted = $topSellingItems->map(function ($item) {
             $prod = Product::with(['category', 'primaryImage'])->find($item->product_id);
             return [
@@ -98,14 +115,15 @@ class AdminDashboardController extends Controller
             ];
         });
 
-        // Data for Chart.js Top Selling Bar Chart
+        // Menyiapkan data untuk Grafik Batang (Bar Chart) Produk Terlaris (Chart.js)
         $topSellingChartNames = $topProductsFormatted->pluck('name')->toArray();
         $topSellingChartQty   = $topProductsFormatted->pluck('qty_sold')->toArray();
 
-        // 4. Slow-Selling Products (Produk Kurang Laku) Analysis with Period Filter
+        // 4. Analisis Produk Kurang Laku (Slow-Selling Products) dengan Filter Periode
         $period = $request->get('period', 'all_time');
         $startDate = null;
 
+        // Menentukan tanggal mulai berdasarkan periode yang dipilih admin
         switch ($period) {
             case '7_days':
                 $startDate = Carbon::now()->subDays(7);
@@ -124,7 +142,7 @@ class AdminDashboardController extends Controller
                 break;
         }
 
-        // Calculate sales per product for the selected period
+        // Hitung total penjualan per produk dalam periode yang dipilih
         $salesQuery = OrderItem::whereHas('order', function ($q) use ($startDate) {
             $q->where('status', '!=', 'Dibatalkan');
             if ($startDate) {
@@ -135,7 +153,7 @@ class AdminDashboardController extends Controller
 
         $salesByProduct = $salesQuery->get()->keyBy('product_id');
 
-        // Map all active products and calculate sales & matrix category
+        // Gabungkan seluruh produk aktif dengan data penjualan untuk mencari yang kurang laku
         $slowSellingProducts = Product::with(['category', 'primaryImage'])
             ->get()
             ->map(function ($product) use ($salesByProduct) {
@@ -145,16 +163,18 @@ class AdminDashboardController extends Controller
 
                 $product->sold_qty = $qtySold;
                 $product->sold_revenue = $revenue;
+                
+                // Mendapatkan kategori penjualan (misal: "Sangat Laku", "Kurang Laku") dari model Product
                 $product->matrix_category = $product->getSalesMatrixCategoryAttribute($qtySold);
                 $product->matrix_badge = $product->getSalesMatrixBadgeAttribute($qtySold);
 
                 return $product;
             })
-            ->sortBy('sold_qty') // Lowest sales first
+            ->sortBy('sold_qty') // Mengurutkan dari penjualan paling rendah ke tinggi
             ->values()
-            ->take(6);
+            ->take(6); // Ambil 6 produk terendah
 
-        // 5. Daily Sales & Monthly Sales Chart Data
+        // 5. Data Grafik Penjualan Harian (Daily Sales Chart) untuk 7 hari terakhir
         $chartDates = [];
         $chartSales = [];
         for ($i = 6; $i >= 0; $i--) {
@@ -162,16 +182,18 @@ class AdminDashboardController extends Controller
             $chartDates[] = $date->locale('id')->isoFormat('D MMM');
             $chartSales[] = Order::whereDate('created_at', $date)
                 ->where('status', '!=', 'Dibatalkan')
-                ->sum('grand_total');
+                ->sum('grand_total'); // Total penjualan di hari tersebut
         }
 
-        // Top Categories Distribution
+        // Data Distribusi Kategori (Top Categories)
         $topCategories = Category::withCount('products')->get();
         $catNames = $topCategories->pluck('name');
         $catProductCounts = $topCategories->pluck('products_count');
 
+        // Mengambil 5 Pesanan Terbaru
         $recentOrders = Order::with('user')->latest()->take(5)->get();
 
+        // Mengirim semua data yang sudah dihitung ke tampilan (view) dashboard
         return view('admin.dashboard', compact(
             'totalProducts',
             'totalCustomers',

@@ -13,7 +13,9 @@ use Carbon\Carbon;
 class MidtransService
 {
     /**
-     * Initialize Midtrans Configuration from backend config
+     * Menginisialisasi pengaturan Midtrans dari file konfigurasi.
+     * Midtrans adalah layanan payment gateway (gerbang pembayaran) yang memungkinkan
+     * aplikasi kita menerima berbagai macam metode pembayaran seperti transfer bank, e-wallet, kartu kredit, dll.
      */
     public static function initConfig(): void
     {
@@ -25,8 +27,8 @@ class MidtransService
     }
 
     /**
-     * Convert database invoice number (e.g., INV/KK/20260821/0001) into a Midtrans-safe order_id
-     * containing ONLY alphanumeric characters, hyphens, underscores, tildes, and dots.
+     * Menyesuaikan format nomor invoice menjadi ID Pesanan (Order ID) yang diterima oleh Midtrans.
+     * Midtrans memiliki aturan ketat mengenai karakter apa saja yang boleh digunakan sebagai Order ID.
      */
     public static function getSanitizedOrderId(string $invoiceNumber): string
     {
@@ -35,18 +37,27 @@ class MidtransService
     }
 
     /**
-     * Create Midtrans Snap Token for an Order safely on the Backend
+     * Membuat Snap Token dari Midtrans untuk sebuah pesanan.
+     * 
+     * Alur Pembayaran Lengkap:
+     * 1. Pembeli melakukan checkout di aplikasi.
+     * 2. Aplikasi memanggil fungsi ini untuk mengumpulkan data pesanan (total harga, rincian produk, data pembeli).
+     * 3. Aplikasi mengirimkan data tersebut ke server Midtrans.
+     * 4. Midtrans membalas dengan sebuah 'Snap Token'.
+     * 5. Snap Token ini digunakan oleh tampilan aplikasi (frontend) untuk memunculkan pop-up pembayaran Midtrans.
+     * 6. Pembeli melakukan pembayaran melalui pop-up tersebut.
      */
     public static function createSnapToken(Order $order): string
     {
         self::initConfig();
 
-        // Check if Snap Token already exists and is stored
+        // Jika Snap Token sudah pernah dibuat sebelumnya, gunakan token yang ada
         if ($order->snap_token) {
             return $order->snap_token;
         }
 
-        // Calculate item details strictly from verified backend order
+        // Menyiapkan rincian barang yang dibeli (Item Details) untuk dikirim ke Midtrans.
+        // Data ini akan muncul pada rincian transaksi di halaman pembayaran.
         $itemDetails = [];
 
         foreach ($order->orderItems as $item) {
@@ -58,7 +69,7 @@ class MidtransService
             ];
         }
 
-        // Add Distance Shipping Cost as an Item if > 0
+        // Menambahkan biaya ongkos kirim ke dalam rincian pembayaran jika ada
         if ($order->shipping_cost > 0) {
             $itemDetails[] = [
                 'id'       => 'SHIPPING-COST',
@@ -68,7 +79,7 @@ class MidtransService
             ];
         }
 
-        // Add Discount if any
+        // Mengurangi total pembayaran dengan diskon jika ada
         if ($order->discount_total > 0) {
             $itemDetails[] = [
                 'id'       => 'DISCOUNT',
@@ -78,6 +89,7 @@ class MidtransService
             ];
         }
 
+        // Menyiapkan data informasi pelanggan (pembeli) untuk pencatatan di Midtrans
         $customerDetails = [
             'first_name' => $order->recipient_name,
             'email'      => $order->user->email ?? 'customer@klikkartini.com',
@@ -94,9 +106,10 @@ class MidtransService
             ],
         ];
 
-        // Sanitize Order ID for Midtrans compliance
+        // Membersihkan format ID Pesanan agar sesuai dengan aturan Midtrans
         $midtransOrderId = self::getSanitizedOrderId($order->invoice_number);
 
+        // Menggabungkan seluruh data persiapan transaksi
         $params = [
             'transaction_details' => [
                 'order_id'     => $midtransOrderId,
@@ -110,6 +123,7 @@ class MidtransService
         ];
 
         try {
+            // Meminta Snap Token ke API Midtrans lalu menyimpannya di database
             $snapToken = Snap::getSnapToken($params);
             $order->update(['snap_token' => $snapToken]);
             return $snapToken;
@@ -120,7 +134,13 @@ class MidtransService
     }
 
     /**
-     * Query Midtrans Transaction Status API and update Order & Payment records in Database
+     * Memeriksa dan memperbarui status transaksi pembayaran.
+     * 
+     * Cara kerja Notifikasi / Callback (Webhook):
+     * Saat pembeli berhasil atau gagal melakukan pembayaran, Midtrans akan diam-diam menghubungi 
+     * aplikasi kita di balik layar (Webhook) untuk memberitahukan status terbarunya.
+     * Fungsi ini bertugas memvalidasi informasi dari Midtrans dan mengubah status pesanan di database kita 
+     * (contohnya dari "Menunggu Pembayaran" menjadi "Diproses").
      */
     public static function checkAndUpdateStatus(Order $order): bool
     {
@@ -133,13 +153,13 @@ class MidtransService
         $midtransOrderId = self::getSanitizedOrderId($order->invoice_number);
 
         try {
+            // Meminta status transaksi terbaru langsung dari server Midtrans untuk keamanan
             $statusObj = Transaction::status($midtransOrderId);
 
             if (!$statusObj) {
                 return false;
             }
 
-            // Convert response object or array
             $statusData = is_object($statusObj) ? get_object_vars($statusObj) : (array) $statusObj;
 
             $transactionStatus = $statusData['transaction_status'] ?? null;
@@ -155,6 +175,7 @@ class MidtransService
             $paymentStatus = 'pending';
             $orderStatus   = $order->status;
 
+            // Menerjemahkan status dari Midtrans ke dalam status sistem aplikasi kita
             if ($transactionStatus === 'capture') {
                 if ($fraudStatus === 'challenge') {
                     $paymentStatus = 'pending';
@@ -178,7 +199,7 @@ class MidtransService
 
             $methodName = 'Midtrans (' . strtoupper(str_replace('_', ' ', $paymentType)) . ')';
 
-            // Update Payment Record
+            // Memperbarui atau mencatat data pembayaran di database
             Payment::updateOrCreate(
                 ['order_id' => $order->id],
                 [
@@ -192,7 +213,7 @@ class MidtransService
                 ]
             );
 
-            // Update Order Record
+            // Memperbarui status pesanan utama
             $orderUpdate = [
                 'status'         => $orderStatus,
                 'payment_method' => $methodName,
@@ -214,7 +235,9 @@ class MidtransService
     }
 
     /**
-     * Verify Midtrans Signature Key for HTTP Notification Webhook
+     * Memverifikasi keaslian notifikasi dari Midtrans menggunakan Signature Key.
+     * Ini memastikan bahwa notifikasi yang masuk benar-benar berasal dari Midtrans, 
+     * bukan dari pihak tidak bertanggung jawab yang mencoba memalsukan pembayaran.
      */
     public static function verifySignatureKey(string $orderId, string $statusCode, string $grossAmount, string $signatureKey): bool
     {

@@ -10,10 +10,22 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
+/**
+ * Controller ini khusus menangani webhook/callback dari sistem pembayaran Midtrans.
+ * Webhook adalah pesan otomatis dari Midtrans ke sistem kita ketika ada perubahan status pembayaran (misal: dari pending menjadi sukses).
+ */
 class MidtransNotificationController extends Controller
 {
     /**
-     * Handle HTTP Webhook Notification from Midtrans
+     * Menerima dan memproses notifikasi dari Midtrans.
+     * 
+     * Alur Kerja (Payment Flow):
+     * 1. Pelanggan melakukan pembayaran melalui Midtrans.
+     * 2. Midtrans mengirimkan notifikasi ke fungsi ini secara otomatis di balik layar.
+     * 3. Sistem memverifikasi keamanan pesan (Signature Key) untuk mencegah kecurangan.
+     * 4. Sistem mencari pesanan yang sesuai berdasarkan Order ID (Invoice Number).
+     * 5. Sistem memastikan jumlah pembayaran (Gross Amount) cocok dengan total tagihan pesanan.
+     * 6. Sistem mengubah status pesanan (misal: menjadi 'Diproses' jika sukses, atau 'Dibatalkan' jika kadaluarsa).
      */
     public function handle(Request $request)
     {

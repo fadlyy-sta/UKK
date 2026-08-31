@@ -5,10 +5,17 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Model Payment merepresentasikan tabel 'payments' di database.
+ * Menyimpan data transaksi pembayaran, status, dan bukti transfer.
+ */
 class Payment extends Model
 {
     use HasFactory;
 
+    /**
+     * Kolom yang dapat diisi secara massal.
+     */
     protected $fillable = [
         'order_id',
         'payment_method',
@@ -21,13 +28,16 @@ class Payment extends Model
         'notes',
     ];
 
+    /**
+     * Mendefinisikan tipe data untuk kolom tertentu.
+     */
     protected $casts = [
         'paid_at' => 'datetime',
         'amount'  => 'decimal:2',
     ];
 
     /**
-     * Accessor alias for proof_path -> proof_of_payment
+     * Accessor alias untuk mendapatkan properti proof_of_payment.
      */
     public function getProofPathAttribute()
     {
@@ -35,7 +45,7 @@ class Payment extends Model
     }
 
     /**
-     * Accessor alias for status -> payment_status
+     * Accessor alias untuk mendapatkan properti payment_status.
      */
     public function getStatusAttribute()
     {
@@ -43,7 +53,7 @@ class Payment extends Model
     }
 
     /**
-     * Accessor alias for transfer_amount -> amount
+     * Accessor alias untuk mendapatkan properti amount (jumlah transfer).
      */
     public function getTransferAmountAttribute()
     {
@@ -51,7 +61,8 @@ class Payment extends Model
     }
 
     /**
-     * Helper accessor to extract Bank Name from notes or fallback
+     * Accessor bantuan untuk mengambil Nama Bank dari kolom catatan (notes).
+     * Jika tidak ada, default ke BCA atau metode pembayaran.
      */
     public function getBankNameAttribute()
     {
@@ -63,7 +74,8 @@ class Payment extends Model
     }
 
     /**
-     * Helper accessor to extract Sender Name from notes or fallback
+     * Accessor bantuan untuk mengambil Nama Pengirim dari kolom catatan (notes).
+     * Jika tidak ada, default ke 'Pelanggan'.
      */
     public function getSenderNameAttribute()
     {
@@ -74,6 +86,10 @@ class Payment extends Model
         return 'Pelanggan';
     }
 
+    /**
+     * Relasi BelongsTo ke model Order.
+     * Sebuah pembayaran terkait dengan satu pesanan tertentu.
+     */
     public function order()
     {
         return $this->belongsTo(Order::class);
